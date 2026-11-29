@@ -1,17 +1,17 @@
 {
-  "n_snapshots": 17655,
-  "merkle_root": "4e4e3ea3ca7cb80f373f9ed09b297e3083bebbcc2729bae64f716dae40ec95dc",
+  "n_snapshots": 17731,
+  "merkle_root": "6ae95f5b764e3e5c926a8f61bbf55c08c5ca4b4b913986c052e618487cb5172f",
   "fetched_first": "2026-09-19T21:50:42",
-  "fetched_last": "2026-11-29T10:58:10",
+  "fetched_last": "2026-11-29T22:59:32",
   "n_without_fetched_at": 4095,
   "n_hash_mismatch": 0,
   "n_legacy_hash": 0,
   "hash_mismatches": [],
-  "n_with_embedded_hash": 13560,
+  "n_with_embedded_hash": 13636,
   "period_label": "2026-11",
-  "generated_at": "2026-11-29 10:00",
+  "generated_at": "2026-11-29 22:00",
   "window": {
     "start": "2026-08-01 00:00",
-    "end": "2026-11-29 10:00"
+    "end": "2026-11-29 22:00"
   }
 }

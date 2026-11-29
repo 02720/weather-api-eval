@@ -7862,5 +7862,16 @@
     "wind_speed": 2.1,
     "wind_dir": 123.0,
     "visibility": null
+  },
+  "2026-11-29T22:00": {
+    "time": "2026-11-29T22:00",
+    "source": "table",
+    "temp": 19.1,
+    "pressure": 1014.4,
+    "humidity": 46.0,
+    "rain": 0.0,
+    "wind_speed": 1.6,
+    "wind_dir": 42.0,
+    "visibility": null
   }
 }
