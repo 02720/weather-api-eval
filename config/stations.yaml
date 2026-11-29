@@ -123,7 +123,20 @@ eval:
   # skill-v8（2026-11 绝对技能轮，见 SCORING.md §13）：综合分回到**绝对技能尺**
   # `50 + α(T−50) + (1−α)(P−50)`（50=气候参照、100=完美），不再做桶内 z 标准化；
   # 可靠性由聚合层的分块 EB 收缩 + 目标覆盖份额承担，单维不参与综合排名。
-  score_scheme: skill-v8
+  # skill-v9（2026-11 第一性原理 proper-loss 轮，见 SCORING.md §14）：
+  # 综合分不再由 8 个异质指标加权 + 软压缩 + 双向难度劈分 + EB 收缩得到，
+  # 而是对温度 MSE、降水多阈值 Brier + 雨量 MAE 三类**严格适当损失**，
+  # 在固定目标人口上先累加分子/分母、最后作一次比：
+  #   SS = 1 − Σw·ℓ_model / Σw·ℓ_ref
+  #   C  = 50 + 50·(α·SS_T + (1−α)·SS_P)
+  # 50 = 打平起报时刻可构造的朴素参照，100 = 完美，<50 = 不如参照。
+  # 覆盖不足的格子按参照损失计入（SS=0），并另发 in_range/覆盖率。
+  score_scheme: skill-v9
+  # skill-v9 证据门与降水内部权重（显式、冻结；改任一项 = 口径变更）
+  score_v9_min_coverage: 0.10    # 两维覆盖率都达到该值才发布综合名次
+  score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
+  score_v9_occ_weight: 0.50      # 降水：晴雨/多阈值 Brier 占 50%
+  score_v9_amt_weight: 0.50      # 降水：全样本雨量 MAE 占 50%
   # D4（skill-v6）：R 的按榜冻结尺度（hourly / daily 各一组逐列 μ/σ/φ）。
   # 由 scripts/freeze_rank_scale.py --write 录制；改了它必须重冻结基线。
   # 总榜不单独存：它是两轨的横向拼接，读取时按段组装。
@@ -144,12 +157,14 @@ eval:
   score_ref_window_days: 15             # 参照平滑窗的基础厚度（固定气候态；run_anchored 回放仍为起报前 W 天）
   score_ref_min_days: 5                 # 不足 5 天 → 参照不可用，不出分
   # —— skill-v5 参照模式（2026-11 优化：参照必须是 lead 无关的共同标尺）——
-  # fixed_trailing = 固定日历气候态，窗口为目标日之前 2×smooth 天（生产实时榜；
-  #                  因果封闭：只用目标日之前的信息）
+  # fixed_trailing = 固定日历气候态，窗口为目标日之前 2×smooth 天（v5-v8；
+  #                  只对目标日因果，长时效会用到起报之后才发生的观测）
   # fixed          = 固定日历气候态，对称窗 ±smooth 天（归档月报回放）
+  # issue_trailing = **起报时刻因果参照**（skill-v9）：只用 issue 之前
+  #                  2×smooth 天的同日历同时刻观测；任何 lead 都可构造
   # run_anchored   = 起报日前 15 天线性外推（2026-11 旧 v5，保留对照/回放）
   # target         = 目标日前 15 天（v3/v4 归档回放）
-  score_ref_mode: fixed_trailing
+  score_ref_mode: issue_trailing
   score_ref_smooth_days: 7
   # skill-v5 下已退役、只留给归档回放的参数：报告 meta 只披露清单，
   # 不把旧值冒充当期口径（单一事实源见 SCORING.md §6）。

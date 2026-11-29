@@ -99,6 +99,14 @@ def test_leaderboard_rows_are_additive_and_bucket_floor_is_respected():
     boards = baseline["boards"]
     scheme = str((baseline.get("meta") or {}).get("score_scheme") or "")
     rows = boards["all"]
+    if scheme == "skill-v9":
+        # v9 的 temp_score/precip_score 是**绝对** T/P（不是 50 居中的贡献），
+        # α=0.5 时综合分 = (T+P)/2；贡献恒等式仍是 C = 50 + α(T−50)+...
+        for r in rows:
+            if (r.get("score") is not None and r.get("temp_score") is not None
+                    and r.get("precip_score") is not None):
+                assert abs(r["score"] - (r["temp_score"] + r["precip_score"]) / 2.0) <= 0.02
+        return
     for r in rows:
         if (r.get("score") is not None and r.get("temp_score") is not None
                 and r.get("precip_score") is not None):

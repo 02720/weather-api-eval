@@ -624,13 +624,22 @@
           {% endif %}
         </div>
         <div class="champ-facts">
-          <span><span class="lab">温度{% if v5_family %}贡献{% endif %}</span><b>{{ num(champ.temp_score) }}</b></span>
-          <span><span class="lab">降水{% if v5_family %}贡献{% endif %}</span><b>{{ num(champ.precip_score) }}</b>{% if (v7_family or v8_family) and champ.precip_score is none %}<span class="mid" title="本期降水证据份额不足，按“无证据”处理，不发布数值">· 无证据</span>{% endif %}</span>
+          <span><span class="lab">温度{% if v5_family and not v9_family %}贡献{% endif %}</span><b>{{ num(champ.temp_score) }}</b></span>
+          <span><span class="lab">降水{% if v5_family and not v9_family %}贡献{% endif %}</span><b>{{ num(champ.precip_score) }}</b>{% if (v7_family or v8_family or v9_family) and champ.precip_score is none %}<span class="mid" title="本期降水证据份额不足，按“无证据”处理，不发布数值">· 无证据</span>{% endif %}</span>
           <span><span class="lab">±2°C 准确率</span><b>{{ pct(champ.acc2) }}</b></span>
           <span><span class="lab" title="小时晴雨与日累计晴雨两轨拼接后、经难度对齐的行效应">晴雨 TS（两轨对齐）</span><b>{{ num(champ.ts, 2) }}</b></span>
           {% if champ.lead_days %}<span><span class="lab">覆盖预报至</span><b>提前 {{ champ.lead_days }} 天</b></span>{% endif %}
         </div>
         <div class="champ-honest">
+          {% if v9_family %}{% set _cs9 = (diag.get('composite_share') or {}).get('tracks', {}).get('all') or {} %}
+          {% if _cs9 %}
+          🧭 <b>本期综合分构成：</b>温度 <b>{{ '%.0f%%'|format(_cs9.shapley_temp * 100) }}</b> ·
+          降水 <b>{{ '%.0f%%'|format(_cs9.shapley_precip * 100) }}</b>（Shapley 话语权，含协方差；
+          两维分标准差 {{ _cs9.temp_sd }} vs {{ _cs9.precip_sd }} 分）。v9 的温度/降水分是
+          <b>绝对技能分</b>：50 = 打平起报时刻可构造的朴素参照，100 = 完美，<b>不是</b>同台平均；
+          “—”表示本期该维证据不足或该时效没有格子。α=50% 是温度/降水的价值权重，
+          实际话语权由两维真实损失削减差距决定。综合分 = (T+P)/2（α=0.5），
+          逐行可用 `v9.ss_t/v9.ss_p` 复算。{% endif %}{% endif %}
           {% if v8_family %}{% set _cs8 = (diag.get('composite_share') or report.meta.get('composite_share') or {}) %}
           {% set _cs8t = (_cs8.get('tracks') or {}).get('all') or {} %}
           {% if _cs8t %}
@@ -651,8 +660,8 @@
           {{ report.meta.bootstrap_runs }} 次的 90% 置信区间中位宽
           <b>{{ '%.1f'|format(cw_sorted[cw_sorted|length // 2]) if cw_sorted else '—' }} 分</b>{% if ns2.margin is not none and champ_ci_w and champ_ci_w > 0 %}；
           领先第二名 <b>{{ '%.1f'|format(ns2.margin) }} 分</b>{% if not v8_family %}（≈{{ '%.2f'|format(ns2.margin / champ_ci_w) }} 个 CI 宽）{% endif %}{% endif %}；
-          与第一名<b>统计上等价</b>的有 {% if v8_family %}{{ ns2.equiv }}{% else %}{{ [ns2.equiv - 1, 0]|max }}{% endif %} 家{% if ns2.insufficient %}；
-          另有 <b>{{ ns2.insufficient }} 家证据不足</b>（{% if v8_family %}未发布区间{% else %}区间过宽 >10 分或未发布区间{% endif %}），
+          与第一名<b>统计上等价</b>的有 {% if v8_family or v9_family %}{{ ns2.equiv }}{% else %}{{ [ns2.equiv - 1, 0]|max }}{% endif %} 家{% if ns2.insufficient %}；
+          另有 <b>{{ ns2.insufficient }} 家证据不足</b>（{% if v8_family or v9_family %}未发布区间{% else %}区间过宽 >10 分或未发布区间{% endif %}），
           不参与"并列"判定{% endif %}；
           前 10 名全距约 {{ '%.1f'|format(champ_q[0].score - champ_q[9].score) if champ_q|length > 9 else '—' }} 分——前后名次未必是一分高下。
           {# 权重敏感性的展示集合 = 夺冠频率前二 ∪ 现榜冠军（含 0% 情形）。
@@ -678,6 +687,9 @@
           实际方差份额 = α²σ_T² : (1−α)²σ_P²（σ 是两维绝对技能分的真实跨源
           离散度），本期兑现见上方"综合分构成"——它不是 α²/(α²+(1−α)²)。
           端点冠军读的是"温度占技能分权重三成/七成"，不是"温度占方差三成/七成"。
+          {% elif v9_family %}<b>注意：v9 的 α 作用在两维的**损失削减率 SS** 上</b>，
+          50 = 打平起报时刻可用的朴素参照，100 = 完美；实际方差份额由两维真实
+          离散度决定，端点冠军读的是"温度占误差预算削减权重的三成/七成"。
           {% elif v5_family %}<b>注意：α 的方差话语权 = α²/(α²+(1−α)²)</b>，
           所以 α=30%/70% 对应的有效话语权约 <b>15.5% / 84.5%</b>，而不是 30%/70%——
           端点冠军读的是"温度占名义权重三成/七成"，不是"温度占方差三成/七成"。
@@ -690,6 +702,7 @@
       <div class="champ-score-box">
         {% if ns.fallback %}<div class="champ-ci">提前 1 天（小时口径）得分 · 数据积累中</div>
         {% elif report.meta.get('score_scheme') in ['skill-v3', 'skill-v4'] %}<div class="champ-ci">难度对齐技能分 · 50=气候平均 · 100=完美</div>
+        {% elif v9_family %}<div class="champ-ci">proper-loss 绝对综合分 · 50=打平起报时刻参照 · 100=完美 · CI 为按 7 天块重采样的 90% 区间</div>
         {% elif v8_family %}<div class="champ-ci">难度对齐绝对技能综合分 · 50=气候参照 · 100=完美 · CI 为按 7 天块重采样的 90% 区间</div>
         {% elif v5_family %}<div class="champ-ci">难度对齐名次分 · 50=本档同台平均 · ±10 是 ρ=1 时的 1 个桶内标准差；本期实测约 {{ '%.1f'|format(((report.meta.get('bucket_sd_R') or {}).get('hourly') or 10.0)) }} 分 · 绝对技能分见 §02</div>
         {% else %}<div class="champ-ci">难度对齐综合分 · 0~100</div>{% endif %}
@@ -714,10 +727,16 @@
     <p class="desc">「综合分」由温度 {{ score_temp_parts|length }} 项 + 降水 {{ score_precip_parts|length }} 项指标加权而成，先把每一档提前量的
       难度统一扣掉再比——能报 3 天的和能报 15 天的同榜也公平。
       {% if report.meta.get('score_scheme') in ['skill-v3', 'skill-v4'] %}<b>50 = 与过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均一样（无技巧），100 = 完美；低于 50 = 比气候平均差。</b>{% endif %}
-      {% if v8_family %}{% set _sc8 = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「绝对技能综合分」：50 = 打平固定日历气候参照（无技巧），100 = 完美；低于 50 = 不如简单气候态。它由 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水在绝对技能尺上合成（每维各自 50=打平参照），再按 7 天块扣掉天气难度，所以能报 3 天与能报 15 天的源同榜也可比。{% if _sc8 %}本期实际区间约 {{ '%.0f'|format(_sc8|min) }}~{{ '%.0f'|format(_sc8|max) }} 分；{% endif %}1 分 = 该技能尺的 1 个百分点，可跨期比较，不存在“本档同台平均”的相对零点。名次只是这个绝对分的降序。</b>{% elif v5_family %}{% set _sc = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「名次分」：先把每一档的温度/降水桶内标准化（50=本档同台平均），再按声明的 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水合成；它不随时间长短衰减。{% if _sc %}实际可达区间随窗口变化（本期约 {{ '%.0f'|format(_sc|min) }}~{{ '%.0f'|format(_sc|max) }} 分，±10 分≈1 个桶内标准差），{% endif %}不是 0~100 的绝对刻度。绝对技能分（50=打平参照、100=完美）见 §02 走势图——那是另一个构念，数值与榜面不可互相对照。</b>{% endif %}
+      {% if v9_family %}{% set _sc9 = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「proper-loss 绝对综合分」：50 = 打平起报时刻可构造的朴素参照（温度用 issue 前 14 天同日历同时刻均值、降水用同窗口气候概率/均值），100 = 完美，低于 50 = 不如参照。综合分 = 50 + 50·({{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }}·SS_T + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }}·SS_P)，SS 是相对参照的损失削减率；先在所有格子累加损失与参照损失、最后作比，不做桶内标准化/EB 收缩。{% if _sc9 %}本期实际区间约 {{ '%.0f'|format(_sc9|min) }}~{{ '%.0f'|format(_sc9|max) }} 分；{% endif %}1 分 = 参照损失的 1 个百分点削减率，可跨期、跨参评池比较；未覆盖的时效按参照损失计入（SS=0），并另列 in_range/覆盖率。</b>{% elif v8_family %}{% set _sc8 = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「绝对技能综合分」：50 = 打平固定日历气候参照（无技巧），100 = 完美；低于 50 = 不如简单气候态。它由 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水在绝对技能尺上合成（每维各自 50=打平参照），再按 7 天块扣掉天气难度，所以能报 3 天与能报 15 天的源同榜也可比。{% if _sc8 %}本期实际区间约 {{ '%.0f'|format(_sc8|min) }}~{{ '%.0f'|format(_sc8|max) }} 分；{% endif %}1 分 = 该技能尺的 1 个百分点，可跨期比较，不存在“本档同台平均”的相对零点。名次只是这个绝对分的降序。</b>{% elif v5_family %}{% set _sc = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「名次分」：先把每一档的温度/降水桶内标准化（50=本档同台平均），再按声明的 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水合成；它不随时间长短衰减。{% if _sc %}实际可达区间随窗口变化（本期约 {{ '%.0f'|format(_sc|min) }}~{{ '%.0f'|format(_sc|max) }} 分，±10 分≈1 个桶内标准差），{% endif %}不是 0~100 的绝对刻度。绝对技能分（50=打平参照、100=完美）见 §02 走势图——那是另一个构念，数值与榜面不可互相对照。</b>{% endif %}
       {% if report.meta.get('effective_days') %}<span class="only-wide">有效观测 <b>{{ report.meta.get('effective_days') }} 天</b>（{{ report.meta.get('effective_start') }} ~ {{ report.meta.get('effective_end') }}）；报告标签窗口含无观测的前置日期，参照与评分按有效窗口计算。</span>{% endif %}
       {% set nsk = report.meta.get('rain_no_skill_buckets') or {} %}
-      {% if v8_family %}
+      {% if v9_family %}
+      <span class="only-wide">🧭 <b>证据口径：</b>温度与降水各自用 proper 损失评分，
+        <b>不用</b>当前参评池的多数决或经验贝叶斯收缩；某维覆盖率不足/无降水事件时
+        该维发布 <b>—</b>，含义是“本期没有证据”，<b>不是</b>“表现中等（50）”。
+        主榜把未覆盖时效按参照损失计入（SS=0），另列 in_range（仅覆盖范围）与覆盖率；
+        分时效榜没有格子的源发布 —，不填 50。</span>
+      {% elif v8_family %}
       <span class="only-wide">🧭 <b>证据口径：</b>综合分只在温度与降水<b>两维都有已发布证据</b>时成立
         （单维分不是综合分，不参与综合名次）。聚合层按 7 天块做经验贝叶斯收缩，
         并把<b>目标覆盖份额 q</b>（该源在 1–16 天目标人口上真正有格子的权重占比）
@@ -739,7 +758,7 @@
       「🌡️ 温度」「🌧️ 降水」展开该维的全部分数与指标，并改按该维分数排序（总综合分只在「概览」显示）；
       页签在<b>所有榜单</b>下可用——总榜的单项与综合分同一批格子、同一套难度对齐，分时效榜则是该档的原始口径。
       <span class="only-wide">点任意列名可重新排序；
-      「得分走势」是{% if v8_family %}绝对技能综合分（小时口径，1~16 天）随提前天数的衰减——与左列同一个 50=气候参照的绝对尺，曲线高低直接读“掉得多快”{% elif v5_family %}技能分 S（小时口径，1~16 天）随提前天数的衰减——与左列「名次分」是两个构念，量纲与 50 的锚点都不同，曲线高低只回答"掉秤快慢"{% else %}综合分随提前天数（1~16 天，小时口径）的衰减{% endif %}，<b>谁在右边还站得高，谁的长期预报就更可靠</b>。</span><span class="only-mobile">每个源一张卡片：名次徽章旁是源名，<b>大字就是当前排序键的分</b>（「概览」= 综合分，「温度」「降水」= 该维分），
+      「得分走势」是{% if v9_family %}proper-loss 绝对综合分（小时口径，1~16 天）随提前天数的衰减——与榜面同一个 50=打平起报时刻参照的绝对尺，曲线高低直接读“掉得多快”；某一时效没有格子时曲线断开，不补 50{% elif v8_family %}绝对技能综合分（小时口径，1~16 天）随提前天数的衰减——与左列同一个 50=气候参照的绝对尺，曲线高低直接读“掉得多快”{% elif v5_family %}技能分 S（小时口径，1~16 天）随提前天数的衰减——与左列「名次分」是两个构念，量纲与 50 的锚点都不同，曲线高低只回答"掉秤快慢"{% else %}综合分随提前天数（1~16 天，小时口径）的衰减{% endif %}，<b>谁在右边还站得高，谁的长期预报就更可靠</b>。</span><span class="only-mobile">每个源一张卡片：名次徽章旁是源名，<b>大字就是当前排序键的分</b>（「概览」= 综合分，「温度」「降水」= 该维分），
       其下按两列排开该页签的分项与指标。</span>
       想看某个具体提前量的排名，用<b>榜单下拉</b>切到「提前 N 天」分榜——同一档内直接对照、不经难度对齐。</p>
     <div class="lb-dims" id="lbDims">
@@ -757,8 +776,8 @@
           <th class="c-rk">#</th>
           <th class="l c-name">预报源</th>
           <th class="ov-only" data-key="score" data-type="num" data-dir="desc">综合分<span class="ind">▼</span></th>
-          <th class="sh-temp h-temp" data-key="temp" data-type="num"{% if v8_family %} title="绝对综合分的温度贡献：50+α×(T−50)，T 的 50=气候参照、100=完美；50 表示该维打平参照，不是同台平均"{% elif v7_family %} title="R 的温度贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期温度证据不足"{% elif v5_family %} title="名次分的温度贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if v5_family %}温度贡献{% else %}温度分{% endif %}<span class="ind"></span></th>
-          <th class="sh-rain h-rain" data-key="precip" data-type="num"{% if v8_family %} title="绝对综合分的降水贡献：50+(1−α)×(P−50)，P 的 50=气候参照、100=完美；—=本期降水证据不足"{% elif v7_family %} title="R 的降水贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期降水证据不足；绝对降水技能分见 §02"{% elif v5_family %} title="名次分的降水贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if v5_family %}降水贡献{% else %}降水分{% endif %}<span class="ind"></span></th>
+          <th class="sh-temp h-temp" data-key="temp" data-type="num"{% if v9_family %} title="v9 温度分：50+50·SS_T；50=打平起报时刻气候参照、100=完美；—=本期温度证据不足"{% elif v8_family %} title="绝对综合分的温度贡献：50+α×(T−50)，T 的 50=气候参照、100=完美；50 表示该维打平参照，不是同台平均"{% elif v7_family %} title="R 的温度贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期温度证据不足"{% elif v5_family %} title="名次分的温度贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if v5_family and not v9_family %}温度贡献{% else %}温度分{% endif %}<span class="ind"></span></th>
+          <th class="sh-rain h-rain" data-key="precip" data-type="num"{% if v9_family %} title="v9 降水分：50+50·SS_P；50=打平起报时刻降水气候参照、100=完美；—=本期降水证据不足"{% elif v8_family %} title="绝对综合分的降水贡献：50+(1−α)×(P−50)，P 的 50=气候参照、100=完美；—=本期降水证据不足"{% elif v7_family %} title="R 的降水贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期降水证据不足；绝对降水技能分见 §02"{% elif v5_family %} title="名次分的降水贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if v5_family and not v9_family %}降水贡献{% else %}降水分{% endif %}<span class="ind"></span></th>
           <th class="t-only h-temp" data-key="acc2" data-type="num" title="预报与实况相差不超过 2°C 的样本占比，越高越好">±2°C</th>
           <th class="r-only h-rain" data-key="ts" data-type="num" id="lbTsHead" title="命中 ÷（命中 + 空报 + 漏报），越高越好；总榜为两轨拼接的对齐值，分榜为该档原始口径">晴雨 TS</th>
           <th class="t-only h-temp" data-key="acc1" data-type="num" title="相差不超过 1°C 的样本占比（更严的一档），越高越好">±1°C</th>
@@ -830,8 +849,8 @@
             {{ thermo(r.get('score'), r.get('ci90'), 'sm') }}
             <b class="score-num">{{ num(r.get('score')) }}</b>
           </div></td>
-          <td class="sh-temp" data-label="{% if v5_family %}温度贡献{% else %}温度分{% endif %}"><div class="score-bar">{{ thermo(r.get('temp_score'), None, 'sm') }}</div><b class="score-num">{{ num(r.get('temp_score')) }}</b></td>
-          <td class="sh-rain" data-label="{% if v5_family %}降水贡献{% else %}降水分{% endif %}"{% if v7_family %} title="降水贡献 {{ num(r.get('precip_score')) }}；绝对降水技能分 {{ num(r.get('ps')) }}；证据份额 {{ '%.0f%%'|format((r.get('pes') or 0) * 100) }}"{% endif %}><div class="score-bar">{{ thermo(r.get('precip_score'), None, 'sm') }}</div><b class="score-num">{{ num(r.get('precip_score')) }}</b>{% if v7_family and r.get('precip_basis') == 'no_evidence' %}<span class="mid" title="本期降水证据份额 {{ '%.0f%%'|format((r.get('pes') or 0) * 100) }}，低于发布门槛；不把占位 50 当“表现中等”">· 无证据</span>{% endif %}</td>
+          <td class="sh-temp" data-label="{% if v5_family and not v9_family %}温度贡献{% else %}温度分{% endif %}"><div class="score-bar">{{ thermo(r.get('temp_score'), None, 'sm') }}</div><b class="score-num">{{ num(r.get('temp_score')) }}</b></td>
+          <td class="sh-rain" data-label="{% if v5_family and not v9_family %}降水贡献{% else %}降水分{% endif %}"{% if v7_family %} title="降水贡献 {{ num(r.get('precip_score')) }}；绝对降水技能分 {{ num(r.get('ps')) }}；证据份额 {{ '%.0f%%'|format((r.get('pes') or 0) * 100) }}"{% endif %}><div class="score-bar">{{ thermo(r.get('precip_score'), None, 'sm') }}</div><b class="score-num">{{ num(r.get('precip_score')) }}</b>{% if v7_family and r.get('precip_basis') == 'no_evidence' %}<span class="mid" title="本期降水证据份额 {{ '%.0f%%'|format((r.get('pes') or 0) * 100) }}，低于发布门槛；不把占位 50 当“表现中等”">· 无证据</span>{% endif %}</td>
           <td class="t-only" data-label="±2°C">{{ pct(r.get('acc2')) }}</td>
           <td class="r-only" data-label="晴雨TS">{{ num(r.get('ts'), 2) }}</td>
           <td class="t-only" data-label="±1°C">{{ pct(r.get('acc1')) }}</td>
@@ -917,7 +936,14 @@
                 </tr>
               {% endfor %}</tbody>
             </table>
-            {% if v5_family %}
+            {% if v9_family %}
+            <p class="why"><b>v9 温度维只用一个 proper 损失：MSE</b>（RMSE²）。
+              参照是 issue 之前 2×smooth 天同日历同时刻的均值，任何 lead 都可在
+              起报时刻构造；50 = 打平该参照、100 = 零误差。
+              下面的 RMSE/MAE/MBE/acc2/r_anom 是<b>诊断列</b>，不进入 v9 发布分；
+              发布分只由 <code>SS_T = 1 − Σw·MSE / Σw·MSE_ref</code> 决定。
+              日轨的日最高/最低各自算 MSE 后等权平均，缺一即该格无温度证据。</p>
+            {% elif v5_family %}
             <p class="why"><b>温度维是“相对共同气候参照的技能分”</b>：正向 4 项权重
               （RMSE 40% / MAE 15% / ±2°C 25% / 异常相关 20%）。
               <b>50 = 与固定日历气候态打平</b>（同一（站, 有效时刻）对所有源、
@@ -962,7 +988,15 @@
                 </tr>
               {% endfor %}</tbody>
             </table>
-            {% if v5_family %}
+            {% if v9_family %}
+            <p class="why"><b>v9 降水维用两个 proper 损失各占 50%</b>：
+              <b>晴雨/多阈值 Brier</b>（小时 0.1/1/2.5/8/16mm，权重
+              0.15/0.30/0.20/0.20/0.15；日 1/10/25/50/100mm 等权）+
+              <b>全样本雨量 MAE</b>。参照是 issue 之前 2×smooth 天的同小时/同日
+              气候概率与平均雨量；50 = 打平该气候参照，100 = 完美，&lt;50 = 不如参照。
+              干天虚报按雨量大小连续计罚（报 50mm 比报 1mm 更差），
+              湿域对数比/ETS 等旧口径只保留为诊断列，不进入 v9 发布分。</p>
+            {% elif v5_family %}
             <p class="why"><b>降水维是“相对无技巧基准的技能分”</b>：判别/分档族 60%
               （晴雨 ETS 40% / 有序雨强 12% / 雨强分辨力 8%）＞雨量族 40%
               （湿域对数雨量技能）。<b>50 = ETS 0（同边际随机）</b>；100 = 完美。
@@ -1007,7 +1041,7 @@
             {% endif %}
           </div>
         </div>
-        <p class="why">某项缺数据时按<b>剩余权重</b>折算（缺数据 ≠ 差数据）；{% if v8_family %}综合分只在两维都有已发布证据时成立；单维分只在该维页签可见，不参与综合名次。{% elif v5_family %}技能分 S 两维缺一即缺；名次分 R 允许单维存活（另一维贡献固定 50，且按同一合成式给分）。{% else %}综合分 = 温度分与降水分各半。{% endif %}
+        <p class="why">某项缺数据时按{% if v9_family %}<b>固定目标人口</b>{% else %}<b>剩余权重</b>{% endif %}处理（缺数据 ≠ 差数据）；{% if v9_family %}温度/降水各自聚合，某格缺失按该源该天桶的参照损失计入（SS=0），两维都有证据才发布综合名次；未覆盖时效另列 in_range 与覆盖率。{% elif v8_family %}综合分只在两维都有已发布证据时成立；单维分只在该维页签可见，不参与综合名次。{% elif v5_family %}技能分 S 两维缺一即缺；名次分 R 允许单维存活（另一维贡献固定 50，且按同一合成式给分）。{% else %}综合分 = 温度分与降水分各半。{% endif %}
           <b>小时榜与日榜之间按 2:1 合成</b>（<code>daily_track_weight</code>={{ '%.2f'|format(report.meta.get('daily_track_weight', 0.5)) }}）：
           日轨的日最高/最低、日累计降水对多数源是同一份逐小时预报重新分箱，独立证据有限，
           降为 1/3 可避免把"日极值"这一类信息计两遍；单轨榜与单维内合成不受影响。</p>
@@ -1034,6 +1068,13 @@
           要强行让方差份额也等于名义权重，需要 σ ∝ 1/√w；在 0~100 截断量表上这会让
           低权重项（r 7.5%）的 λ 膨胀到 100~150、子分饱和率跳到 30%~77%，是拿区分度
           换公式好看，故不做、只披露两种口径。</p>
+        {% elif v9_family %}
+        <p class="why"><b>v9 只回答“谁更接近观测”</b>：温度 MSE、降水多阈值 Brier +
+          雨量 MAE 在固定目标人口上<b>先累加损失与参照损失、最后作比</b>
+          （<code>SS = 1 − Σw·ℓ_model / Σw·ℓ_ref</code>）。不做桶内标准化、不做
+          双向难度劈分、不做 EB 收缩、不用当期参评池做 no-skill 多数决。
+          未覆盖的格按参照损失计入（SS=0），另列 in_range 与覆盖率；
+          某维没有证据时发布 —，不是 50。</p>
         {% elif v8_family %}
         <p class="why"><b>综合分是绝对技能分，不是同台名次</b>：
           <code>C = 50 + α(T−50) + (1−α)(P−50)</code>，
@@ -1085,11 +1126,16 @@
         {% if cs.get('available') and cs.get('tracks') %}
         {% for trk, cvs in cs.tracks.items() %}
         <p class="why"><b>"名义 α"兑现成了多少话语权</b>（{{ '总榜' if trk == 'all' else ('小时轨' if trk == 'hourly' else '日轨') }}）：
-          本期{% if v8_family %}综合分{% else %}名次分{% endif %}方差中温度贡献 <b>{{ '%.0f%%'|format(cvs.temp_share * 100) }}</b> ·
+          本期{% if v8_family or v9_family %}综合分{% else %}名次分{% endif %}方差中温度贡献 <b>{{ '%.0f%%'|format(cvs.temp_share * 100) }}</b> ·
           降水贡献 <b>{{ '%.0f%%'|format(cvs.precip_share * 100) }}</b> ·
           协方差 {{ '%.0f%%'|format(cvs.cov_share * 100) }}（贡献列标准差
           {{ cvs.temp_sd }} vs {{ cvs.precip_sd }} 分，样本 {{ cvs.cells }} 行）。
-          {% if v8_family %}
+          {% if v9_family %}
+          v9 的 T/P 是两维 absolute proper-loss 技能分；α 是价值权重，只作用在
+          SS_T / SS_P 上，实际话语权由两维真实的损失削减差距决定——没有
+          α²/(...) 的“理想方差份额”。要看降水谁更强，请切到「🌧️ 降水」页签。
+          两维原始分标准差比 {{ cvs.raw_info_ratio if cvs.raw_info_ratio is not none else '—' }}。
+          {% elif v8_family %}
           v8 的贡献列是 <b>50+α(T−50)</b> 与 <b>50+(1−α)(P−50)</b>；α 是价值权重，
           实际话语权由两维的**真实跨源离散度**决定。降水差距小的窗口里，
           综合分主要由温度拉开——这是"谁真的更准"，不是把降水的微小差异放大成
@@ -1268,7 +1314,10 @@
       <b>小时口径</b>答"某日几点准不准"，<b>日口径</b>答"这一天的极值/总量准不准"，
       两条曲线口径不同、不能互相比斜率；<b>综合口径</b>是同一提前天数上两条轨道
       按 小时:日 = 2:1 的合成（两轨缺一即缺）。
-      {% if v8_family %}曲线画的是<b>绝对技能综合分</b>（50 = 打平气候参照、100 = 完美），
+      {% if v9_family %}曲线画的是<b>proper-loss 绝对综合分</b>（50 = 打平起报时刻参照、
+      100 = 完美），与总榜和「综合 · 提前 N 天」分榜<b>同一把尺</b>；某个时效没有
+      格子时该点为空，不补 50。总榜是跨时效按 lead 权重的合成，分榜是该档的直接读数。
+      {% elif v8_family %}曲线画的是<b>绝对技能综合分</b>（50 = 打平气候参照、100 = 完美），
       与总榜和「综合 · 提前 N 天」分榜<b>同一把尺</b>；总榜是跨时效按 lead 权重的合成，
       分榜是该档的直接读数，所以分榜曲线不会逐位等于总榜那一个数，但高低与差距可直接对照。
       {% elif v5_family %}曲线画的是<b>技能分 S</b>（50 = 打平同类朴素参照）——与榜单、
@@ -1509,7 +1558,7 @@
             {% endif %}
 
             {% set br = diag.get('bridge') or {} %}
-            {% if br.get('available') %}
+            {% if br.get('available') and not v9_family %}
             <h3>留一源：这张榜是不是被一两家撑着？</h3>
             <p class="why">逐个剔除入设计的源重算总榜，看名次怎么动。
               本轮参与桥接的源 {{ br.get('n_bridge') }}/{{ br.get('n_models') }} 家。
@@ -1571,7 +1620,7 @@
 
             {% set si = diag.get('slope_influence') or {} %}
             {% if si.get('available') %}
-            {% set _skill = v5_family %}
+            {% set _skill = v5_family and not v9_family %}
             <h3>{% if _skill %}名义权重 vs 兑现份额（技能 s 尺度）{% else %}评分斜率的实测影响力：名义权重兑现了吗{% endif %}</h3>
             <p class="why">{% if _skill %}兑现份额 = 名义权重 × 子项桶内 sd ÷ Σ(同维全部项)——
               它回答"这一维内部谁在真正说话"。名义权重是价值判断，兑现份额是当期数据的实现；
@@ -1701,7 +1750,7 @@
         <dl class="glossary">
           <div><dt>起报 / 起报快照</dt><dd>预报发布的那一刻叫"起报"。每次起报的"未来 16 天逐小时预报"原样存档封存，等真实天气发生后对账——预报不能事后改，检验才算数。</dd></div>
           <div><dt>时效（提前 N 天）</dt><dd>有效时刻 − 起报时刻 = "提前多久做的预报"，按日历天分桶；每个桶里同难度比较。</dd></div>
-          <div><dt>综合得分 / 温度分 / 降水分</dt><dd>{% if v8_family %}<b>绝对技能综合分</b>：<code>50 + α(T−50) + (1−α)(P−50)</code>，α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }}。T/P 各自是 0~100 绝对技能分（50 = 打平固定日历气候参照、100 = 完美），所以综合分 1 分 = 技能尺 1 个百分点，可跨期比较；<b>50 不是同台平均</b>。两维列是 50 居中的贡献量（t_contrib + p_contrib − 50 = 综合分）。缺一维不产生综合分，只在该维页签显示单维分。{% elif v5_family %}<b>名次分</b>：桶内标准化后按 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水合成，50 = 本档同台平均；两维列是该分的分解量（t_contrib + p_contrib − 50 = 名次分）。<b>技能分</b>（§02）：50 = 两维都打平起报时刻可得的同类参照，100 = 完美。缺一维即缺，不做单维综合分。{% elif report.meta.get('score_scheme') == 'skill-v4' %}技能分 0~100：温度 5 项正向技能 + MBE/slope 校准扣分，降水 4 项正向技能 + BIAS 校准扣分；<b>50 = 各维无技巧零点</b>（温度=过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均；降水=ETS 0 且 BIAS=1），100 = 完美，低于 50 = 比参照差。综合 = 两维技能各半。POD/FAR/amt_bias 等属性单列；校准扣分项只在比参照更差时出现。缺一维即缺，不做单维综合分。{% elif report.meta.get('score_scheme') == 'skill-v3' %}技能分 0~100：温度 5 项、降水 3 项先在技能空间加权；<b>50 = 与过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均一样（无技巧）</b>，100 = 完美，低于 50 = 比气候平均差。综合 = 两维技能各半。MBE/slope/bias/POD/FAR 等属性单列。缺一维即缺，不做单维综合分。{% else %}多个指标压缩成 0~100：温度 8 项、降水 6 项加权（换算斜率按数据标定），综合 = 两者各半再过第二层技能指数缩放；缺项按剩余权重折算。分数只用于排序，绝对值不可跨榜、跨期解读。{% endif %}</dd></div>
+          <div><dt>综合得分 / 温度分 / 降水分</dt><dd>{% if v9_family %}<b>proper-loss 绝对综合分</b>：<code>C = 50 + 50·[α·SS_T + (1−α)·SS_P]</code>，α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }}。SS 是相对起报时刻朴素参照的损失削减率：温度用 MSE、降水用多阈值 Brier + 雨量 MAE，先累加损失与参照损失再作比。50 = 打平参照、100 = 完美、&lt;50 = 不如参照；1 分 = 参照损失的 1 个百分点削减率。<b>50 不是同台平均</b>。未覆盖时效按参照损失计入主榜（SS=0），另列 in_range 与覆盖率；某维无证据时发布 —。{% elif v8_family %}<b>绝对技能综合分</b>：<code>50 + α(T−50) + (1−α)(P−50)</code>，α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }}。T/P 各自是 0~100 绝对技能分（50 = 打平固定日历气候参照、100 = 完美），所以综合分 1 分 = 技能尺 1 个百分点，可跨期比较；<b>50 不是同台平均</b>。两维列是 50 居中的贡献量（t_contrib + p_contrib − 50 = 综合分）。缺一维不产生综合分，只在该维页签显示单维分。{% elif v5_family %}<b>名次分</b>：桶内标准化后按 α={{ '%.0f%%'|format((report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 温度 + {{ '%.0f%%'|format((1 - report.meta.get('score_composite', {}).get('alpha', 0.5)) * 100) }} 降水合成，50 = 本档同台平均；两维列是该分的分解量（t_contrib + p_contrib − 50 = 名次分）。<b>技能分</b>（§02）：50 = 两维都打平起报时刻可得的同类参照，100 = 完美。缺一维即缺，不做单维综合分。{% elif report.meta.get('score_scheme') == 'skill-v4' %}技能分 0~100：温度 5 项正向技能 + MBE/slope 校准扣分，降水 4 项正向技能 + BIAS 校准扣分；<b>50 = 各维无技巧零点</b>（温度=过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均；降水=ETS 0 且 BIAS=1），100 = 完美，低于 50 = 比参照差。综合 = 两维技能各半。POD/FAR/amt_bias 等属性单列；校准扣分项只在比参照更差时出现。缺一维即缺，不做单维综合分。{% elif report.meta.get('score_scheme') == 'skill-v3' %}技能分 0~100：温度 5 项、降水 3 项先在技能空间加权；<b>50 = 与过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均一样（无技巧）</b>，100 = 完美，低于 50 = 比气候平均差。综合 = 两维技能各半。MBE/slope/bias/POD/FAR 等属性单列。缺一维即缺，不做单维综合分。{% else %}多个指标压缩成 0~100：温度 8 项、降水 6 项加权（换算斜率按数据标定），综合 = 两者各半再过第二层技能指数缩放；缺项按剩余权重折算。分数只用于排序，绝对值不可跨榜、跨期解读。{% endif %}</dd></div>
           <div><dt>难度对齐（总榜）</dt><dd>先把每一档提前量有多难算出来、统一扣掉再比（双向加法模型），能报 3 天的和能报 15 天的同榜也不吃亏。</dd></div>
           <div><dt>覆盖时效</dt><dd>该源实际参与计算的样本最长覆盖到提前第几天。温度维与降水维分别核计：榜上数字取两维最远值，两维不一致时括注各自的天数（逐日预报块通常只延展温度维，如中科星图温度至 16 天、降水仍止于逐小时的 5 天）。可用时效越少，总榜平均所依据的"桶"越少。</dd></div>
           <div><dt>90% 置信区间与 †</dt><dd>对评估窗口内的<b>天</b>做分块重采样 {{ report.meta.bootstrap_runs }} 次重算榜单得到的波动范围。名字带 <b>†</b> = 与第一名的差距经 max-T（单步族内极值）多重比较校正后仍与 0 分不开——不宜过度解读名次先后。</dd></div>

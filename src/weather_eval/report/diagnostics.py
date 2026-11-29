@@ -1287,7 +1287,10 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
         t = np.asarray([float(r["temp_score"]) - 50.0 for r in rows])
         p = np.asarray([float(r["precip_score"]) - 50.0 for r in rows])
         var_t, var_p = float(t.var()), float(p.var())
-        cov = float((t * p).mean())
+        # 协方差必须中心化：旧实现 `(t*p).mean()` 把 \bar t \bar p 当成协方差，
+        # 在综合分均值远离 50 时会把协方差放大 20~30 倍，伪造“温雨均衡”的
+        # Shapley 披露。这里用标准协方差。
+        cov = float(((t - t.mean()) * (p - p.mean())).mean())
         var_r = var_t + var_p + 2.0 * cov
         if var_r <= 0:
             return {"available": False, "reason": "名次分方差为 0"}
@@ -1319,7 +1322,7 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
             # v8 的 α 是**技能分**权重，不存在"理想方差份额 α²/(...)"这个量；
             # 实际份额由两维真实离散度决定，见 tracks.all 的 temp/precip share。
             "effective_variance_share": (
-                None if str(SCORE_SCHEME) == "skill-v8" else
+                None if str(SCORE_SCHEME) in ("skill-v8", "skill-v9") else
                 round(alpha ** 2 / (alpha ** 2 + (1 - alpha) ** 2), 3)),
             "tracks": {"all": {
                 "temp_share": round(t_share, 3),
@@ -1361,6 +1364,12 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
                  "shapley_* 把协方差均分后的话语权。"
                  "名义 α 是价值权重，实际份额还受证据权重 ρ_K 影响，两者并列披露。")
                 if str(SCORE_SCHEME) == "skill-v7" else
+                ("skill-v9：份额 = 两维分（T/P）的方差 ÷ 综合分方差（含协方差），"
+                 "直接对榜面 score/temp_score/precip_score 复算；"
+                 "temp_own/precip_own/covariance 是原始三个数；"
+                 "shapley_* 把协方差均分后的话语权。α 是价值权重，"
+                 "实际份额由两维真实损失削减差距决定，没有 α²/(...) 的“理想份额”。")
+                if str(SCORE_SCHEME) == "skill-v9" else
                 ("skill-v5：份额 = 两维贡献的方差 ÷ 名次分方差（含协方差），"
                  "直接对榜面 score/temp_score/precip_score 复算；"
                  "temp_own/precip_own/covariance 是原始三个数；"

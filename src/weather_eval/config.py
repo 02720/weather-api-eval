@@ -13,9 +13,17 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
     "score_scheme": "slope-v2",       # 评分口径：stations.yaml 的生产配置显式设为
-                                       # skill-v8（2026-11，绝对技能综合分）；
+                                       # skill-v9（2026-11，proper-loss 综合分）；
                                        # 代码内缺省保留 slope-v2，供旧夹具/归档月报
                                        # 与直接调用回放。
+    # ---- skill-v9（2026-11）proper-loss 口径 ----
+    # 综合分需要两维都有足够证据、覆盖率不低于该值、降水事件数不少于门槛；
+    # 否则只发布单维/观察区，不产生综合名次。
+    "score_v9_min_coverage": 0.10,
+    "score_v9_min_events": 30,
+    # 降水维内部：晴雨/多阈值判别 与 雨量大小 的显式价值权重。
+    "score_v9_occ_weight": 0.50,
+    "score_v9_amt_weight": 0.50,
     "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
                                        # 基础厚度；run_anchored 回放仍为起报前 W 天
     "score_ref_min_days": 5,          # 参照最少历史天数；不足 → 参照不可用，不出分

@@ -49,7 +49,8 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         apply_score_composite_params,
                         apply_score_slopes, daily_temp_score,
                         display_dim_score, is_v5_family, is_v7_family,
-                        is_v8_family, score_map_text, score_params_lock)
+                        is_v8_family, is_v9_family, score_map_text,
+                        score_params_lock)
 from ..timeutil import now_beijing
 
 logger = logging.getLogger(__name__)
@@ -300,11 +301,11 @@ def _slim_report(report_data: dict) -> dict:
     # 重渲染用代码缺省的 τ/σ/lead 权重去复算一份按 v6 尺度发布的分数，P2 发布
     # 不变量随即误炸（旧 bug 类别见下方注释）。
     _SKILL_SCHEMES_HERE = ("skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                           "skill-v7", "skill-v8")
+                           "skill-v7", "skill-v8", "skill-v9")
     if scheme in _SKILL_SCHEMES_HERE:
         apply_score_skill_k(meta.get("score_skill_k"))
         if scheme in ("skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                      "skill-v8"):
+                      "skill-v8", "skill-v9"):
             _floors = meta.get("score_amt_floors") or {}
             apply_score_amt_floors(_floors.get("hourly_mm"),
                                   _floors.get("daily_mm"))
@@ -312,7 +313,8 @@ def _slim_report(report_data: dict) -> dict:
             apply_score_penalty_lambdas(
                 (_pen.get("temp") or {}).get("lambda"),
                 (_pen.get("precip") or {}).get("lambda"))
-        if scheme in ("skill-v5", "skill-v6", "skill-v7", "skill-v8"):
+        if scheme in ("skill-v5", "skill-v6", "skill-v7", "skill-v8",
+                      "skill-v9"):
             _c = meta.get("score_composite") or {}
             _rk = _c.get("rank") or {}
             _lw = {
@@ -979,6 +981,7 @@ def render_report_html(report_data: dict, title: str | None = None,
     _v5_family = is_v5_family(_scheme)
     _v7_family = is_v7_family(_scheme)
     _v8_family = is_v8_family(_scheme)
+    _v9_family = is_v9_family(_scheme)
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
                      else PRECIP_SCORE_PARTS)
@@ -987,6 +990,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         v5_family=_v5_family,
         v7_family=_v7_family,
         v8_family=_v8_family,
+        v9_family=_v9_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,

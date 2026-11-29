@@ -152,8 +152,12 @@ def test_v8_family_inherits_v6_mechanisms():
     assert ev.is_v6_family("skill-v8")
     assert ev.is_v5_family("skill-v8")
     assert not ev.is_v7_family("skill-v8")
-    with pytest.raises(ValueError):
-        ev.apply_score_scheme("skill-v9")
+    # skill-v9 是后续的 proper-loss 轮，不再属于 v8 家族；它复用 v8 的
+    # 单格诊断骨架，但发布分由 score_v9 独立聚合。
+    ev.apply_score_scheme("skill-v9")
+    assert not ev.is_v8_family("skill-v9")
+    assert ev.is_v9_family("skill-v9")
+    ev.apply_score_scheme("skill-v8")
 
 
 def test_v8_rank_diagnostics_uses_column_level_availability():

@@ -178,6 +178,10 @@ from .config import DEFAULT_EVAL
 from .graded import precip_graded_metrics
 from .pairtable import PairTable, min_lead_select
 from .provenance import provenance
+from .score_v9 import (DAILY_THRESHOLD_WEIGHTS as V9_DAILY_THRESHOLD_WEIGHTS,
+                       DAILY_THRESHOLDS as V9_DAILY_THRESHOLDS,
+                       HOURLY_THRESHOLD_WEIGHTS as V9_HOURLY_THRESHOLD_WEIGHTS,
+                       HOURLY_THRESHOLDS as V9_HOURLY_THRESHOLDS)
 from .stats import (
     GROUP_MIN_N,
     binary_counts,
@@ -1264,6 +1268,75 @@ def _threshold_counts(obs: np.ndarray, fcst: np.ndarray,
     return hits, misses, false_alarms, correct_rejects
 
 
+def _v9_precip_stats(obs_vals, fcst_vals, thresholds,
+                     weights=None, ref_p=None, ref_mean=None) -> dict:
+    """skill-v9 降水格的**可加充分统计量**：加权多阈值 proper 损失 + 雨量误差。
+
+    - 有气候参照（`ref_p`/`ref_mean`，逐样本）时，模型损失与参照损失在
+      **同一批参照可用样本**上计算：多阈值 Brier 用 `(p_ref−y)²`，雨量用
+      `|mean_ref−O|`。这是 50 分锚点“打平起报时刻可用的降水气候态”的实现。
+    - 没有参照时退回“永远报不下雨/0mm”的弱参照，并保留事件计数，供证据门。
+    """
+    o = np.round(np.asarray(obs_vals, dtype=float), 2)
+    f = np.round(np.asarray(fcst_vals, dtype=float), 2)
+    m = ~(np.isnan(o) | np.isnan(f))
+    if ref_p is not None:
+        for arr in ref_p:
+            m &= np.isfinite(np.asarray(arr, dtype=float))
+    if ref_mean is not None:
+        m &= np.isfinite(np.asarray(ref_mean, dtype=float))
+    ob, fb = o[m], f[m]
+    n = int(ob.size)
+    tws = (np.asarray(weights, dtype=float) if weights is not None
+           else np.ones(len(thresholds), dtype=float))
+    wsum = float(tws.sum()) if tws.size else 0.0
+    occ_loss = occ_ref = 0.0
+    if n and wsum > 0:
+        for k, thr in enumerate(thresholds):
+            obb = ob >= float(thr)
+            fbb = fb >= float(thr)
+            if ref_p is not None:
+                p = np.asarray(ref_p[k], dtype=float)[m]
+                mb = float(np.mean((fbb.astype(float) - obb.astype(float)) ** 2))
+                rb = float(np.mean((p - obb.astype(float)) ** 2))
+            else:
+                h = int((obb & fbb).sum())
+                fa = int((~obb & fbb).sum())
+                mi = int((obb & ~fbb).sum())
+                mb = (fa + mi) / float(n)
+                rb = (h + mi) / float(n)
+            occ_loss += tws[k] * mb
+            occ_ref += tws[k] * rb
+        occ_loss /= wsum
+        occ_ref /= wsum
+    raw_o = np.asarray(obs_vals, dtype=float)
+    raw_f = np.asarray(fcst_vals, dtype=float)
+    valid = np.isfinite(raw_o) & np.isfinite(raw_f)
+    if ref_mean is not None:
+        valid &= np.isfinite(np.asarray(ref_mean, dtype=float))
+    if valid.any():
+        amt_loss = float(np.mean(np.abs(raw_f[valid] - raw_o[valid])))
+        amt_ref = (float(np.mean(np.abs(
+            np.asarray(ref_mean, dtype=float)[valid] - raw_o[valid])))
+            if ref_mean is not None else float(np.mean(raw_o[valid])))
+    else:
+        amt_loss = amt_ref = 0.0
+    return {
+        "n": n,
+        "occ_loss": round(float(occ_loss), 8),
+        "occ_ref": round(float(occ_ref), 8),
+        # 雨量分录（原值；只在双方都有效时求和，与列联表同一批样本）
+        "sum_obs": round(float(raw_o[valid].sum()), 6),
+        "sum_fcst": round(float(raw_f[valid].sum()), 6),
+        "sum_ae": round(float(np.abs(raw_f[valid] - raw_o[valid]).sum()), 6),
+        "amt_loss": round(float(amt_loss), 8),
+        "amt_ref": round(float(amt_ref), 8),
+        # 降水事件证据量：≥1mm 的观测时次/日数（独立于任何模型）
+        "events": int((raw_o[valid] >= 1.0).sum()),
+        "ref_kind": ("climatology" if ref_p is not None else "always_dry"),
+    }
+
+
 def _cyv_div(num: float, den: float, pct: bool = False) -> float:
     """一个二分类指标值，口径逐位对齐 cyeva 的三层语义。
 
@@ -1530,7 +1603,8 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
                        n_eff: int | None = None,
                        gbounds: tuple[tuple[float, float], ...] = (),
                        amt_floor: float | None = None,
-                       grade_kind: str | None = None) -> dict:
+                       grade_kind: str | None = None,
+                       precip_ref: tuple | None = None) -> dict:
     """评分轨道一个 (模型, 天桶) 格子的全部入分指标 = 晴雨二分类 + 雨量精度
     + 雨强分辨力 + 有序多阈值技巧。
 
@@ -1544,6 +1618,16 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
     out.update(precip_amount_metrics(obs_vals, fcst_vals, min_sample,
                                      n_eff=n_eff, amt_floor=amt_floor,
                                      wet_threshold=threshold))
+    # skill-v9：proper 损失的可加原料（多阈值列联 + 雨量误差和）。只随 v9
+    # 口径落盘，避免给 v5-v8 的历史块平白增加体积。
+    if is_v9_family():
+        thrs = (V9_HOURLY_THRESHOLDS if str(grade_kind).lower() == "1h"
+                else V9_DAILY_THRESHOLDS)
+        tws = (V9_HOURLY_THRESHOLD_WEIGHTS if str(grade_kind).lower() == "1h"
+               else V9_DAILY_THRESHOLD_WEIGHTS)
+        ref_p, ref_mean = (precip_ref if precip_ref is not None else (None, None))
+        out["v9"] = _v9_precip_stats(obs_vals, fcst_vals, thrs, weights=tws,
+                                     ref_p=ref_p, ref_mean=ref_mean)
     if grade_kind is not None:
         if n_eff is not None and n_eff < min_sample:
             out["ord_skill"] = None
@@ -2217,7 +2301,17 @@ SCORE_SKILL_CENTER = 50.0
 #: "技能量表"家族：这些口径的分都是 50=无技巧 / 100=完美（相对 slope-v2 的
 #: 0~100 换算分）。
 SKILL_SCHEMES = ("skill-v3", "skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                 "skill-v8")
+                 "skill-v8", "skill-v9")
+
+
+def is_v9_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v9**（第一性原理 proper-loss 轮）。
+
+    v9 复用 v8 的分块面板与单格诊断（便于同屏对照），但**发布分**完全由
+    `score_v9` 从逐格 proper 损失重新聚合：先累加分子/分母，再作比；不做
+    双向难度劈分、不做 EB 收缩、不用 no-skill 多数决、不把覆盖折成证据量。
+    """
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v9"
 
 
 def is_v8_family(scheme: str | None = None) -> bool:
@@ -2264,7 +2358,7 @@ def is_v6_family(scheme: str | None = None) -> bool:
     v7 继承这四条；v5 分支原样保留，供归档月报回放。
     """
     return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v6", "skill-v7", "skill-v8")
+        "skill-v6", "skill-v7", "skill-v8", "skill-v9")
 
 
 def is_v5_family(scheme: str | None = None) -> bool:
@@ -2276,7 +2370,7 @@ def is_v5_family(scheme: str | None = None) -> bool:
     v3/v4 仍返回 False。
     """
     return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v5", "skill-v6", "skill-v7", "skill-v8")
+        "skill-v5", "skill-v6", "skill-v7", "skill-v8", "skill-v9")
 
 # skill-v4：雨量技能分母下限（mm；按轨分别配置）与校准扣分项的下行预算。
 SCORE_AMT_FLOOR_HOURLY = 0.05
@@ -2332,6 +2426,11 @@ SCORE_RELIABILITY_EXIT = 0.20
 # 加权证据份额（覆盖 × 原始可评性 × 聚合信度）计算；低于该值的维发布 null
 # （页面显示 —），而不是把中性占位 50 当成"表现中等"发布。
 SCORE_PUBLISH_MIN_EVIDENCE = 0.10
+# skill-v9：proper-loss 口径的显式参数（全部冻结、可版本化）。
+V9_MIN_COVERAGE = 0.10
+V9_MIN_EVENTS = 30
+V9_OCC_WEIGHT = 0.50
+V9_AMT_WEIGHT = 0.50
 # skill-v5 的降水判别项"可达上界"：同类朴素参照的最佳 ETS（当前实测为 0，
 # 即"永不报雨"就是最优）；显式写出来，读者不再把 ETS 0.05 读成满分制 5%。
 SCORE_REACH_PRECIP_BEST = 0.0
@@ -2413,7 +2512,7 @@ def apply_score_scheme(scheme: str | None) -> None:
     global SCORE_SCHEME
     s = str(scheme or "slope-v2").strip().lower()
     if s not in ("slope-v2", "skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                 "skill-v7", "skill-v8"):
+                 "skill-v7", "skill-v8", "skill-v9"):
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
 
@@ -2428,7 +2527,8 @@ def apply_score_ref_params(mode: str | None = None,
     global SCORE_REF_MODE, SCORE_REF_SMOOTH_DAYS
     if mode is not None:
         m = str(mode).strip().lower()
-        if m not in ("fixed", "fixed_trailing", "run_anchored", "target"):
+        if m not in ("fixed", "fixed_trailing", "issue_trailing",
+                     "run_anchored", "target"):
             raise ValueError(f"未知 score_ref_mode: {mode!r}")
         SCORE_REF_MODE = m
     if smooth_days is not None:
@@ -2460,6 +2560,22 @@ def apply_score_reliability(enabled: bool | None = None,
     if publish_min_evidence is not None:
         SCORE_PUBLISH_MIN_EVIDENCE = max(0.0, min(1.0,
                                                 float(publish_min_evidence)))
+
+def apply_score_v9_params(min_coverage: float | None = None,
+                          min_events: int | None = None,
+                          occ_weight: float | None = None,
+                          amt_weight: float | None = None) -> None:
+    """装载 skill-v9 的证据门槛与降水内部权重（config eval.score_v9_*）。"""
+    global V9_MIN_COVERAGE, V9_MIN_EVENTS, V9_OCC_WEIGHT, V9_AMT_WEIGHT
+    if min_coverage is not None:
+        V9_MIN_COVERAGE = max(0.0, min(1.0, float(min_coverage)))
+    if min_events is not None:
+        V9_MIN_EVENTS = max(0, int(min_events))
+    if occ_weight is not None:
+        V9_OCC_WEIGHT = max(0.0, float(occ_weight))
+    if amt_weight is not None:
+        V9_AMT_WEIGHT = max(0.0, float(amt_weight))
+
 
 def apply_score_composite_params(alpha: float | None = None,
                                  sd_temp: float | None = None,
@@ -3824,7 +3940,8 @@ class _ReferenceIndex:
         if mode is None:
             mode = "run_anchored" if run_anchored else "target"
         mode = str(mode).strip().lower()
-        if mode not in ("fixed", "fixed_trailing", "run_anchored", "target"):
+        if mode not in ("fixed", "fixed_trailing", "issue_trailing",
+                        "run_anchored", "target"):
             raise ValueError(f"未知参照模式: {mode!r}")
         self.mode = mode
         # 兼容旧调用点：v3/v4 的 run_anchored 回放保持原语义。
@@ -3836,9 +3953,14 @@ class _ReferenceIndex:
         self._day_map: dict[str, dict[str, dict[str, float]]] = {}
         self._day_keys: dict[str, list[str]] = {}
         self._extremes: dict[str, dict[str, tuple[float, float]]] = {}
+        # skill-v9 降水气候参照：站 → 日 → 小时 → 雨量；站 → 日 → 日累计
+        self._rain_hourly: dict[str, dict[str, dict[str, float]]] = {}
+        self._rain_daily: dict[str, dict[str, float]] = {}
         self._hourly_fit_cache: dict[tuple[str, str, str], tuple | None] = {}
         self._daily_fit_cache: dict[tuple[str, str, str], tuple | None] = {}
         self._persist_cache: dict[tuple[str, str, str, str], float | None] = {}
+        # skill-v9：起报时刻因果参照（只用 issue 之前 2×smooth 天）的缓存。
+        self._issue_cache: dict[tuple, float | None] = {}
         # 固定气候态：同一（站, 有效时刻）对所有起报日/所有源共用一个 M_ref。
         self._fixed_hourly: dict[tuple[str, str], float] = {}
         self._fixed_daily: dict[tuple[str, str, str], float] = {}
@@ -3852,6 +3974,7 @@ class _ReferenceIndex:
     def ref_type(self) -> str:
         return {"fixed": "fixed_climatology",
                 "fixed_trailing": "fixed_climatology_trailing",
+                "issue_trailing": "issue_trailing_climatology",
                 "run_anchored": "run_anchored_climatology",
                 "target": "climatology"}[self.mode]
 
@@ -3879,6 +4002,15 @@ class _ReferenceIndex:
         self._day_map[sid] = {
             day: {h: float(t) for h, t, _r in rows if t is not None}
             for day, rows in days.items()}
+        self._rain_hourly[sid] = {
+            day: {h: float(r) for h, _t, r in rows if r is not None}
+            for day, rows in days.items()}
+        rain_daily: dict[str, float] = {}
+        for day, rows in days.items():
+            vals = [float(r) for _h, _t, r in rows if r is not None]
+            if len(vals) >= self.has_daily_coverage:
+                rain_daily[day] = float(sum(vals))
+        self._rain_daily[sid] = rain_daily
         self._day_keys[sid] = day_keys
         self._extremes[sid] = daily_extremes
 
@@ -4128,7 +4260,98 @@ class _ReferenceIndex:
         self._persist_cache[key] = got
         return got
 
+    def _issue_trailing_hourly(self, sid: str, issue_day: str,
+                               hour: str) -> float | None:
+        key = (sid, issue_day, hour, "it_h")
+        if key in self._issue_cache:
+            return self._issue_cache[key]
+        days = [d for d in (self._day_keys.get(sid) or ()) if d < issue_day]
+        days = days[-2 * max(1, int(SCORE_REF_SMOOTH_DAYS)):]
+        day_map = self._day_map.get(sid) or {}
+        vals = [day_map[d][hour] for d in days
+                if hour in (day_map.get(d) or {})]
+        got = (sum(vals) / len(vals)) if len(vals) >= self.min_days else None
+        self._issue_cache[key] = got
+        return got
+
+    def _issue_trailing_daily(self, sid: str, issue_day: str,
+                              half: str) -> float | None:
+        key = (sid, issue_day, half, "it_d")
+        if key in self._issue_cache:
+            return self._issue_cache[key]
+        days = [d for d in (self._day_keys.get(sid) or ()) if d < issue_day]
+        days = days[-2 * max(1, int(SCORE_REF_SMOOTH_DAYS)):]
+        ex = self._extremes.get(sid) or {}
+        idx = 0 if half == "max" else 1
+        vals = [ex[d][idx] for d in days if d in ex]
+        got = (sum(vals) / len(vals)) if len(vals) >= self.min_days else None
+        self._issue_cache[key] = got
+        return got
+
+    def precip_ref_hourly(self, sid: str, iso: str,
+                          issue_iso: str | None,
+                          thresholds: tuple[float, ...]) -> dict | None:
+        """起报时刻可用的降水气候参照（同小时，前 2×smooth 天）。
+
+        返回 `{"p": [P(O≥τ_k)], "mean": E[O]}`；`p` 与 `mean` 都只用 issue 之前
+        的观测，任何 lead 都能在起报时构造。样本不足返回 None（不伪造参照）。
+        """
+        if not issue_iso:
+            return None
+        key = (sid, self._day_of(issue_iso), self._hour_of(iso), "pr_h",
+               tuple(float(t) for t in thresholds))
+        if key in self._issue_cache:
+            return self._issue_cache[key]
+        issue_day = self._day_of(issue_iso)
+        hour = self._hour_of(iso)
+        day_keys = [d for d in (self._day_keys.get(sid) or ()) if d < issue_day]
+        window = day_keys[-2 * max(1, int(SCORE_REF_SMOOTH_DAYS)):]
+        rain = self._rain_hourly.get(sid) or {}
+        vals = [rain[d][hour] for d in window if hour in (rain.get(d) or {})]
+        if len(vals) < self.min_days:
+            vals = [rain[d][hour] for d in day_keys
+                    if hour in (rain.get(d) or {})]
+        if len(vals) < self.min_days:
+            self._issue_cache[key] = None
+            return None
+        arr = np.asarray(vals, dtype=float)
+        got = {"p": [float(np.mean(arr >= float(t))) for t in thresholds],
+               "mean": float(np.mean(arr))}
+        self._issue_cache[key] = got
+        return got
+
+    def precip_ref_daily(self, sid: str, day: str,
+                         issue_iso: str | None,
+                         thresholds: tuple[float, ...]) -> dict | None:
+        """日累计降水的气候参照（前 2×smooth 天的日总量）。"""
+        if not issue_iso:
+            return None
+        key = (sid, self._day_of(issue_iso), "pr_d",
+               tuple(float(t) for t in thresholds))
+        if key in self._issue_cache:
+            return self._issue_cache[key]
+        issue_day = self._day_of(issue_iso)
+        day_keys = [d for d in (self._day_keys.get(sid) or ()) if d < issue_day]
+        window = day_keys[-2 * max(1, int(SCORE_REF_SMOOTH_DAYS)):]
+        rain = self._rain_daily.get(sid) or {}
+        vals = [rain[d] for d in window if d in rain]
+        if len(vals) < self.min_days:
+            vals = [rain[d] for d in day_keys if d in rain]
+        if len(vals) < self.min_days:
+            self._issue_cache[key] = None
+            return None
+        arr = np.asarray(vals, dtype=float)
+        got = {"p": [float(np.mean(arr >= float(t))) for t in thresholds],
+               "mean": float(np.mean(arr))}
+        self._issue_cache[key] = got
+        return got
+
     def hourly_ref(self, sid: str, iso: str, issue_iso: str | None = None) -> float | None:
+        if self.mode == "issue_trailing":
+            if not issue_iso:
+                return None
+            return self._issue_trailing_hourly(
+                sid, self._day_of(issue_iso), self._hour_of(iso))
         if self.mode in ("fixed", "fixed_trailing"):
             # key = "YYYY-MM-DDTHH"（忽略分钟；逐小时观测与预报都对齐整点）
             return self._fixed_hourly.get((sid, iso[:13]))
@@ -4147,6 +4370,11 @@ class _ReferenceIndex:
 
     def daily_ref(self, sid: str, day: str, half: str,
                   issue_iso: str | None = None) -> float | None:
+        if self.mode == "issue_trailing":
+            if not issue_iso:
+                return None
+            return self._issue_trailing_daily(
+                sid, self._day_of(issue_iso), half)
         if self.mode in ("fixed", "fixed_trailing"):
             return self._fixed_daily.get((sid, day, half))
         if self.run_anchored and issue_iso:
@@ -4286,6 +4514,37 @@ def _anomaly_corr(recs: list[dict], ref_vals, ka: str, kb: str,
         rho = float(np.corrcoef(f, o)[0, 1])
         return max(-0.999, min(0.999, rho)) if np.isfinite(rho) else None
     return _stats.fisher_z_combine(rs, ns)
+
+
+def _precip_ref_arrays(ref_index: _ReferenceIndex, recs: list[dict],
+                       kind: str, thresholds: tuple[float, ...]) -> tuple | None:
+    """逐样本的降水气候参照（p_ref[k], mean_ref）；不可用处为 NaN。
+
+    参照只由 issue 之前的观测构造（`_ReferenceIndex.precip_ref_*`），与模型
+    预报、与参评池都无关。这里把“每个样本的参照”铺成与 obs/fcst 同长的数组，
+    以便模型损失与参照损失落在**同一批样本**上。
+    """
+    ps: list[list[float]] = []
+    means: list[float] = []
+    for r in recs:
+        got = None
+        if kind == "hourly":
+            got = ref_index.precip_ref_hourly(
+                r["station"], r["valid_iso"], r.get("issue_iso"), thresholds)
+        else:
+            got = ref_index.precip_ref_daily(
+                r["station"], r["valid_day"], r.get("issue_iso"), thresholds)
+        if got is None:
+            ps.append([float("nan")] * len(thresholds))
+            means.append(float("nan"))
+        else:
+            ps.append([float(x) for x in got["p"]])
+            means.append(float(got["mean"]))
+    if not ps:
+        return None
+    p_cols = [np.asarray([row[k] for row in ps], dtype=float)
+              for k in range(len(thresholds))]
+    return p_cols, np.asarray(means, dtype=float)
 
 
 def _temp_reference_stats(recs: list[dict], ref_index: _ReferenceIndex,
@@ -4466,6 +4725,15 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         eval_cfg.get("score_skill_tau"),
         eval_cfg.get("score_v5_display_gain"),
         eval_cfg.get("score_lead_weights"))
+    apply_score_v9_params(
+        eval_cfg.get("score_v9_min_coverage",
+                     DEFAULT_EVAL.get("score_v9_min_coverage")),
+        eval_cfg.get("score_v9_min_events",
+                     DEFAULT_EVAL.get("score_v9_min_events")),
+        eval_cfg.get("score_v9_occ_weight",
+                     DEFAULT_EVAL.get("score_v9_occ_weight")),
+        eval_cfg.get("score_v9_amt_weight",
+                     DEFAULT_EVAL.get("score_v9_amt_weight")))
     apply_score_freq_damping(
         eval_cfg.get("score_freq_damp_gamma",
                      DEFAULT_EVAL.get("score_freq_damp_gamma")),
@@ -4916,6 +5184,22 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 changed = True
         if changed:
             leaderboards[key] = _rank_rows(rows, keys=("score",))
+    # skill-v9：分时效榜也由 proper-loss 重新发布。主榜已在
+    # `_resolution_boards_blocks` 内覆盖；这里覆盖 "hourly:Nd/daily:Nd/all:Nd"。
+    v9_out = resolution_out.get("v9")
+    if v9_out:
+        _v9_meta = v9_out.get("meta") or {}
+        _v9_min_cov = float(_v9_meta.get("min_coverage") or 0.10)
+        _v9_min_ev = int(_v9_meta.get("min_events") or 30)
+        for key in list(leaderboards):
+            if key in _BOARD_ORDER:
+                continue
+            board = v9_out["lead_boards"].get(key)
+            if not board:
+                continue
+            _overlay_v9_rows(leaderboards[key], board,
+                             min_coverage=_v9_min_cov, min_events=_v9_min_ev)
+            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
     for key, rows in leaderboards.items():
         rank = 0
         for r in rows:
@@ -4926,10 +5210,13 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 r["rk"] = None
 
     rain_no_skill = _rain_no_skill_buckets(leaderboards)
+    if is_v9_family():
+        # v9 不做“当前参评池多数无技巧”的门控；降水弱就如实打低分。
+        rain_no_skill = {}
     # v7：页面披露必须与**实际零权重**的桶一致。v6 的页面列表来自分时效榜的
     # 聚合 ETS，面板门用的是逐格 ETS 占比——两处口径不同会让读者看到
     # "5d~8d 也有降水贡献、为什么权重是 0"的矛盾。v7 统一取面板门的逐桶结果。
-    if is_v7_family() or is_v8_family():
+    if (is_v7_family() or is_v8_family()) and not is_v9_family():
         _rd = resolution_out.get("rank_diagnostics") or {}
         for _track in ("hourly", "daily"):
             _days = sorted({
@@ -4998,12 +5285,36 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         "lead_weight_shares": (all_win.get("lead_weight_shares") or {}),
         "lead_schemes": lead_schemes,
     }
+    if v9_out:
+        # v9 的敏感性直接重算 α 作用在 SS 上的综合分；不再披露 v8 的
+        # “子分权重 ±40%”扰动（那是另一套指标体系的敏感性，不能混用）。
+        _qualified = {r["model"] for r in (leaderboards.get("all") or [])
+                      if r.get("qualified")}
+        _macro = []
+        for row in (v9_out["meta"].get("alpha_sensitivity") or []):
+            cand = [(m, s) for m, s in (row.get("scores") or {}).items()
+                    if m in _qualified and s is not None]
+            if cand:
+                m, s = max(cand, key=lambda t: t[1])
+                _macro.append({"alpha": row["alpha"], "model": m,
+                               "score": round(float(s), 2)})
+        weight_sensitivity = {
+            "runs": 0, "n_parts": 2,
+            "macro_weight_range": [0.3, 0.7],
+            "champions": [], "macro_champions": _macro,
+            "lead_weight_shares": {}, "lead_schemes": [],
+            "alpha_sensitivity": v9_out["meta"].get("alpha_sensitivity"),
+            "scheme": "skill-v9",
+        }
 
     # ---- 得分随时效衰减：小时/日两轨各一份 + 两轨 2:1 合成的综合口径 ----
     # （"all" 与综合天榜同式，页面 §02 三选一；榜单与趋势图永不分叉）
     score_trend = _score_trend(models, track_sources,
                                hourly_lead_days, daily_max_offset,
                                daily_track_weight=daily_track_weight)
+    if v9_out:
+        # v9 的趋势图与 v9 分时效榜同源，不能继续画 v8 的桶分。
+        score_trend = v9_out["trend"]
 
     # 按天样本来源构成（P5/P6）：逐格明细（分模型分日偏移）进
     # report["daily_source_mix"]；meta 只存窗口级汇总——报告页"日轨的样本
@@ -5039,6 +5350,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             # skill-v3：评分方案 + 参照窗口 + 下半段压缩参数 + 主榜权重/属性清单。
             # 归档渲染按 score_scheme 分流；旧月报继续用 slope-v2。
             "score_scheme": SCORE_SCHEME,
+            # skill-v9：proper-loss 口径的完整定义（权重/阈值/参照/证据门）
+            "score_v9": (v9_out.get("meta") if v9_out else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
             "deprecated_in_skill_v5": list(
@@ -6587,7 +6900,9 @@ _BLOCK_PRECIP_KEYS = ("n", "n_eff", "acc", "pod", "far", "ts", "ets", "bias",
                       # skill-v6 D1：湿域对数比的三个充分统计量必须随块缓存
                       # 落盘，否则复算时拿不到 E_log / E_ref / q_ref，
                       # 只能退回 v5 的全样本口径（数值与发布分不符）。
-                      "amt_log_err", "amt_log_err_ref", "amt_q_ref")
+                      "amt_log_err", "amt_log_err_ref", "amt_q_ref",
+                      # skill-v9：proper 损失的可加原料（嵌套结构，单独处理）
+                      "v9")
 
 
 def _seven_day_blocks(start_dt, end_dt, block_days: int = 7) -> list[dict]:
@@ -6638,7 +6953,7 @@ def _block_source_digest() -> str | None:
 
     funcs = (
         temp_metrics, precip_binary_metrics, precip_amount_metrics,
-        _precip_score_cell, _weighted_score, _skill_mean, _weighted_skill,
+        _precip_score_cell, _v9_precip_stats, _precip_ref_arrays, _weighted_score, _skill_mean, _weighted_skill,
         _soft_skill, _skill_value, _rank_contributions,
         _q_mbe, _q_slope, _q_fbias, _weighted_penalty,
         _ref_stats, _temp_reference_stats, _anomaly_corr,
@@ -6755,7 +7070,11 @@ def _compact_temp(t: dict) -> dict:
 
 
 def _compact_precip(p: dict) -> dict:
-    out = {k: _cache_num(p.get(k)) for k in _BLOCK_PRECIP_KEYS}
+    out = {k: _cache_num(p.get(k)) for k in _BLOCK_PRECIP_KEYS if k != "v9"}
+    # skill-v9：多阈值列联与雨量误差和是嵌套结构，原样保留（不参与 _cache_num）。
+    v9 = p.get("v9")
+    if isinstance(v9, dict):
+        out["v9"] = v9
     # P3（skill-v6）：强降水专项卡是**嵌套结构**（不是标量），不能走 _cache_num。
     # 它必须随块落盘：报告页的 `precip_hourly_score` 就是从这里重建的，
     # 丢了它专项卡就只活在当次构建里、刷新页面即消失。
@@ -7048,9 +7367,13 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
         slots_t.append((cell, "t"))
         refs_t.append(_temp_reference_stats(recs, ref_index, "hourly", None,
                                             limits, min_sample))
-        cell["p"] = _precip_score_cell(ro, rf, thr_hourly, min_sample, ne_r,
-                                       gb_hourly, amt_floor=SCORE_AMT_FLOOR_HOURLY,
-                                       grade_kind="1h")
+        cell["p"] = _precip_score_cell(
+            ro, rf, thr_hourly, min_sample, ne_r,
+            gb_hourly, amt_floor=SCORE_AMT_FLOOR_HOURLY,
+            grade_kind="1h",
+            precip_ref=(_precip_ref_arrays(ref_index, recs, "hourly",
+                                            V9_HOURLY_THRESHOLDS)
+                        if is_v9_family() else None))
         computed[k]["hourly"].setdefault(m, {})[str(b)] = cell
     for (k, m, off), recs in dagroups.items():
         cell = {}
@@ -7066,9 +7389,13 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
             refs_t.append(_temp_reference_stats(recs, ref_index, "daily", half,
                                                 limits, min_sample))
         ro, rf = _pool(recs, ("rain_obs", "rain_fcst"))
-        cell["p"] = _precip_score_cell(ro, rf, thr_daily, min_sample, ne_r,
-                                       gb_daily, amt_floor=SCORE_AMT_FLOOR_DAILY,
-                                       grade_kind="24h")
+        cell["p"] = _precip_score_cell(
+            ro, rf, thr_daily, min_sample, ne_r,
+            gb_daily, amt_floor=SCORE_AMT_FLOOR_DAILY,
+            grade_kind="24h",
+            precip_ref=(_precip_ref_arrays(ref_index, recs, "daily",
+                                            V9_DAILY_THRESHOLDS)
+                        if is_v9_family() else None))
         computed[k]["daily"].setdefault(m, {})[str(off)] = cell
 
     for (target, key), res, ref in zip(
@@ -8093,6 +8420,111 @@ def _lead_weight_sensitivity(models, S: np.ndarray, W_base, *,
     return out
 
 
+def _clip100(v: float | None) -> float | None:
+    if v is None or not np.isfinite(v):
+        return None
+    return round(max(0.0, min(100.0, float(v))), 2)
+
+
+def _overlay_v9_rows(rows: list[dict], scores: dict[str, dict],
+                     min_coverage: float = 0.10,
+                     min_events: int = 30) -> None:
+    """把 skill-v9 的发布分覆盖到既有榜行（行骨架/诊断列沿用 v8 路径）。
+
+    v9 的分数来自 `score_v9` 的 **loss 先累加后作比**，不是 `_build_board_rows`
+    里的双向劈分/EB 结果。这里只改“发布分及其分解”，不碰其余诊断列，确保
+    页面上的每一个数字都能从 v9 的 SS/损失比复算。
+    """
+    for r in rows:
+        s = scores.get(r.get("model"))
+        if not s:
+            continue
+        c = s.get("score_raw")
+        t = s.get("temp_score_raw")
+        p = s.get("precip_score_raw")
+        qualified = bool(s.get("qualified")) and s.get("score") is not None
+        r["score"] = (_clip100(c) if qualified else None)
+        r["score_raw"] = c
+        r["temp_score"] = _clip100(t)
+        r["precip_score"] = _clip100(p)
+        r["temp_skill"] = _clip100(t)
+        r["precip_skill"] = _clip100(p)
+        r["temp_score_raw"] = t
+        r["precip_score_raw"] = p
+        r["ss_t"] = s.get("ss_t")
+        r["ss_p"] = s.get("ss_p")
+        r["loss_ratio_t"] = s.get("loss_ratio_t")
+        r["loss_ratio_p"] = s.get("loss_ratio_p")
+        r["loss_ratio_occ"] = s.get("loss_ratio_occ")
+        r["loss_ratio_amt"] = s.get("loss_ratio_amt")
+        r["in_range_score"] = _clip100(s.get("in_range_score"))
+        r["in_range_temp_score"] = _clip100(s.get("in_range_temp_score"))
+        r["in_range_precip_score"] = _clip100(s.get("in_range_precip_score"))
+        r["coverage"] = s.get("coverage")
+        r["coverage_temp"] = s.get("coverage_temp")
+        r["coverage_precip"] = s.get("coverage_precip")
+        r["v9_events"] = s.get("events")
+        r["gap_to_perfect"] = s.get("gap_to_perfect")
+        r["qualified"] = qualified
+        r["composite_basis"] = s.get("basis")
+        r["temp_basis"] = ("measured" if t is not None else "no_evidence")
+        r["precip_basis"] = ("measured" if p is not None else "no_evidence")
+        r["temp_evidence_share"] = s.get("coverage_temp")
+        r["precip_evidence_share"] = s.get("coverage_precip")
+        ci = s.get("ci90")
+        r["ci90"] = ([_clip100(ci[0]), _clip100(ci[1])]
+                     if ci and ci[0] is not None and ci[1] is not None else None)
+        r["champion_pct"] = s.get("champion_pct")
+        r["sig_vs_top"] = (s.get("sig_vs_top") if qualified else None)
+        r["sig_vs_top_raw"] = (s.get("sig_vs_top_raw") if qualified else None)
+        r["p_vs_top"] = (s.get("p_vs_top") if qualified else None)
+        r["bootstrap_center_delta"] = (s.get("bootstrap_center_delta")
+                                       if qualified else None)
+        r["ci_width"] = (round(max(0.0, r["ci90"][1] - r["ci90"][0]), 2)
+                         if r["ci90"] else None)
+        if qualified:
+            r["evidence_note"] = "合格"
+            r["evidence_short"] = "合格"
+            r["rain_evidence_short"] = False
+            r["cells_short"] = False
+        else:
+            basis = str(s.get("basis") or "none")
+            cov = float(s.get("coverage") or 0.0)
+            events = float(s.get("events") or 0.0)
+            if basis != "both":
+                note = ("综合分需要温度与降水两维证据"
+                        if basis == "none" else
+                        "只有单维证据，不产生综合名次")
+            elif cov < min_coverage:
+                note = f"覆盖不足（{cov:.0%} < {min_coverage:.0%}）"
+            elif events < min_events:
+                note = f"降水事件证据不足（{events:.0f} < {min_events}）"
+            else:
+                note = "样本积累中"
+            r["evidence_note"] = note
+            r["evidence_short"] = note
+            r["rain_evidence_short"] = bool(events < min_events)
+            r["cells_short"] = bool(cov < min_coverage)
+        # 原始 v9 诊断（JSON 导出与页面浮层可直接读取，不参与二次计算）
+        r["v9"] = {
+            "ss_t": s.get("ss_t"), "ss_p": s.get("ss_p"),
+            "loss_ratio_t": s.get("loss_ratio_t"),
+            "loss_ratio_p": s.get("loss_ratio_p"),
+            "loss_ratio_occ": s.get("loss_ratio_occ"),
+            "loss_ratio_amt": s.get("loss_ratio_amt"),
+            "loss_ratio_occ_in": s.get("loss_ratio_occ_in"),
+            "loss_ratio_amt_in": s.get("loss_ratio_amt_in"),
+            "score_raw": c, "temp_raw": t, "precip_raw": p,
+            "in_range_score": s.get("in_range_score"),
+            "coverage": s.get("coverage"),
+            "coverage_temp": s.get("coverage_temp"),
+            "coverage_precip": s.get("coverage_precip"),
+            "events": s.get("events"),
+            "gap_to_perfect": s.get("gap_to_perfect"),
+            "ci90_raw": ci,
+        }
+
+
 def _resolution_boards_blocks(
         models, panel, hourly_lead_days, daily_max_offset, *,
         by_model, daily_by_model, thr_daily, thr_hourly, min_sample,
@@ -8110,6 +8542,22 @@ def _resolution_boards_blocks(
     blocks = panel["blocks"]
     K = len(blocks)
     H, D = hourly_lead_days, daily_max_offset
+    v9_out = None
+    v9_cfg = None
+    if is_v9_family():
+        from .score_v9 import V9Config, score_panel
+        v9_cfg = V9Config(
+            alpha=float(SCORE_COMPOSITE_ALPHA),
+            lead_weights=tuple(SCORE_LEAD_WEIGHTS),
+            daily_track_weight=float(daily_track_weight),
+            occ_weight=float(V9_OCC_WEIGHT),
+            amt_weight=float(V9_AMT_WEIGHT),
+            min_coverage=float(V9_MIN_COVERAGE),
+            min_events=int(V9_MIN_EVENTS),
+            min_sample=int(min_sample),
+            bootstrap_runs=int(max(100, bootstrap_runs)),
+        )
+        v9_out = score_panel(panel, models, H, D, v9_cfg)
     mats = {"hourly": _panel_matrices(models, panel, blocks, "hourly", H),
             "daily": _panel_matrices(models, panel, blocks, "daily", D)}
     combined = {key: np.hstack([mats["hourly"][key], mats["daily"][key]])
@@ -8369,6 +8817,10 @@ def _resolution_boards_blocks(
                              for i, m in enumerate(models)},
             thr_hourly=thr_hourly, thr_daily=thr_daily,
             facts_cache=row_facts)
+        if v9_out is not None:
+            _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
+                             min_coverage=(v9_cfg.min_coverage if v9_cfg else 0.10),
+                             min_events=(v9_cfg.min_events if v9_cfg else 30))
         ranks = _rank_rows(rows_by_board[name], keys=("score",))
         point_champs[name] = next((r["model"] for r in ranks
                                    if r.get("qualified") and r.get("score") is not None),
@@ -8445,6 +8897,12 @@ def _resolution_boards_blocks(
             r["p_vs_top"] = b.get("p_vs_top") if rankable else None
             r["bootstrap_center_delta"] = (b.get("bootstrap_center_delta")
                                            if rankable else None)
+        if v9_out is not None:
+            # v9 的 CI/冠军频率/显著性由 proper-loss 的分块 bootstrap 直接给出；
+            # 旧的 rank_score bootstrap 只用来填骨架，这里覆盖回 v9 口径。
+            _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
+                             min_coverage=(v9_cfg.min_coverage if v9_cfg else 0.10),
+                             min_events=(v9_cfg.min_events if v9_cfg else 30))
         sd_r = None
         if name in rank_diag:
             sd_r = rank_diag[name].get("bucket_sd_R")
@@ -8504,8 +8962,7 @@ def _resolution_boards_blocks(
         margin = float(all_rows[0]["score"] - all_rows[1]["score"])
         champ_pct = all_rows[0].get("champion_pct")
         tier_rows = [all_rows[0]]
-        if is_v8_family():
-            # v8 的"统计不可分辨"用**配对 max-T 检验**（sig_vs_top），
+        if is_v8_family() or is_v9_family():
             # 不再用边缘 CI 宽：绝对分的边缘区间含共享天气块的共同波动，
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
@@ -8538,8 +8995,11 @@ def _resolution_boards_blocks(
         "panel": panel,
         "rank_diagnostics": rank_diag,
         "champion_view": champion_view,
-        "point_scores": {name: designs[name].get("point_scores")
-                         for name in _BOARD_ORDER},
+        "point_scores": ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
+                         if v9_out is not None else
+                         {name: designs[name].get("point_scores")
+                          for name in _BOARD_ORDER}),
+        "v9": v9_out,
     }
 
 
