@@ -171,7 +171,10 @@ def test_v7_family_inherits_v6_mechanisms():
     ev.apply_score_scheme("skill-v6")
     assert not ev.is_v7_family()
     with pytest.raises(ValueError):
-        ev.apply_score_scheme("skill-v9")
+        ev.apply_score_scheme("not-a-scheme")
+    ev.apply_score_scheme("skill-v9")
+    assert ev.is_v9_family()
+    ev.apply_score_scheme("skill-v6")
 
 
 def test_v7_v6_path_is_bitwise_preserved():

@@ -475,7 +475,10 @@ def test_v6_apply_score_scheme_accepts_v6():
     assert ev.SCORE_SCHEME == "skill-v6"
     assert ev.is_v5_family() and ev.is_v6_family()
     with pytest.raises(ValueError):
-        ev.apply_score_scheme("skill-v9")
+        ev.apply_score_scheme("not-a-scheme")
+    ev.apply_score_scheme("skill-v9")
+    assert ev.is_v9_family()
+    ev.apply_score_scheme("skill-v6")
 
 
 def test_v6_render_uses_skill_parts_not_slope_parts():

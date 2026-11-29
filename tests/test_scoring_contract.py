@@ -40,22 +40,22 @@ def test_scoring_doc_matches_production_skill_parts():
 
 def test_scoring_doc_states_current_alpha_and_reference_mode():
     text = SCORING.read_text(encoding="utf-8")
-    assert "α = 0.5" in text
+    assert "α = 0.5" in text or "alpha=0.5" in text
     assert "score_ref_mode: fixed" in text
-    assert "score_ref_mode: fixed_trailing" in text
+    assert "score_ref_mode: issue_trailing" in text
     cfg = load_config(None)
     assert float(cfg.eval["score_composite_alpha"]) == 0.5
-    assert str(cfg.eval["score_ref_mode"]) == "fixed_trailing"
+    assert str(cfg.eval["score_ref_mode"]) == "issue_trailing"
 
 
-def test_scoring_doc_states_v8_production_scheme():
-    """生产口径必须是 skill-v8，且文档写清"绝对技能分"这个构念。"""
+def test_scoring_doc_states_v9_production_scheme():
+    """生产口径必须是 skill-v9（proper-loss 第一性原理轮）。"""
     text = SCORING.read_text(encoding="utf-8")
     cfg = load_config(None)
-    assert str(cfg.eval["score_scheme"]) == "skill-v8"
-    assert "skill-v8" in text
-    assert "绝对技能分" in text
-    assert "50 + α(T−50) + (1−α)(P−50)" in text
+    assert str(cfg.eval["score_scheme"]) == "skill-v9"
+    assert "skill-v9" in text
+    assert "SS" in text and "proper" in text
+    assert "50 + 50" in text or "50+50" in text
 
 
 def test_deprecated_params_are_declared_not_active_knobs():
