@@ -26,6 +26,10 @@ dev = [
     "pytest-xdist>=3,<4",
     "ruff>=0.8,<0.9",
     "mypy>=1.13,<2",
+    # requests 自身不带类型信息（无 py.typed），mypy 会对全部 import 处报
+    # [import-untyped]（全局 ignore_missing_imports 压不住这类，2026-11-29 实测）；
+    # 补官方存根后 `mypy src` 才能全绿。
+    "types-requests>=2.32,<3",
 ]
 analysis = ["duckdb>=1.1,<2"]
 

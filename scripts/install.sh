@@ -115,6 +115,10 @@ if [ "$RUNTIME_ONLY" != "1" ]; then
   # ruff 是 CI 的硬门禁；缺它会让 ci.yml 的 lint 步骤以 'No module named ruff' 变红
   "${CHECK_CMD[@]}" -m ruff --version >/dev/null 2>&1 || \
     selfcheck_fail "ruff 不可用（${CHECK_CMD[*]} -m ruff）。它在 requirements-dev.txt 里，检查该文件是否被安装。"
+  # mypy 是 ci.yml 的类型闸门；缺它会让该步骤以 'No module named mypy' 变红
+  # （2026-11-29 实况：mypy 只在 pyproject 的 dev extra 里，pip 路径漏装）
+  "${CHECK_CMD[@]}" -m mypy --version >/dev/null 2>&1 || \
+    selfcheck_fail "mypy 不可用（${CHECK_CMD[*]} -m mypy）。它在 requirements-dev.txt 里，检查该文件是否被安装。"
 fi
 
 echo "✓ 安装完成并通过自检（$("${CHECK_CMD[@]}" -m pytest --version 2>&1 | head -1)）。"
