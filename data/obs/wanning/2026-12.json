@@ -1,0 +1,13 @@
+{
+  "2026-12-01T00:00": {
+    "time": "2026-12-01T00:00",
+    "source": "table",
+    "temp": 24.0,
+    "pressure": 1015.5,
+    "humidity": 94.0,
+    "rain": 0.2,
+    "wind_speed": 0.7,
+    "wind_dir": 21.0,
+    "visibility": null
+  }
+}
