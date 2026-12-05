@@ -1,6 +1,6 @@
 {
-  "schema": 6,
-  "fingerprint": "f44fed77e1ce89da",
+  "schema": 7,
+  "fingerprint": "c4cf1a41bc97aedd",
   "block": {
     "start": "2026-08-24",
     "end": "2026-08-30",
@@ -315,6 +315,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -380,6 +381,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -445,6 +447,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -510,6 +513,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -577,6 +581,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -642,6 +647,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -707,6 +713,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -772,6 +779,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -839,6 +847,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -904,6 +913,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -969,6 +979,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1034,6 +1045,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1101,6 +1113,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1166,6 +1179,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1231,6 +1245,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1298,6 +1313,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1363,6 +1379,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1428,6 +1445,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1495,6 +1513,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1560,6 +1579,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1625,6 +1645,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1692,6 +1713,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1757,6 +1779,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1822,6 +1845,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1889,6 +1913,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -1954,6 +1979,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2019,6 +2045,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2086,6 +2113,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2151,6 +2179,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2216,6 +2245,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2283,6 +2313,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2348,6 +2379,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2413,6 +2445,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2480,6 +2513,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2545,6 +2579,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2610,6 +2645,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2677,6 +2713,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2742,6 +2779,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2807,6 +2845,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2874,6 +2913,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -2939,6 +2979,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3004,6 +3045,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3071,6 +3113,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3136,6 +3179,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3201,6 +3245,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3268,6 +3313,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3333,6 +3379,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3398,6 +3445,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3465,6 +3513,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3530,6 +3579,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3595,6 +3645,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3662,6 +3713,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3727,6 +3779,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3792,6 +3845,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3859,6 +3913,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3924,6 +3979,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -3989,6 +4045,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4056,6 +4113,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4121,6 +4179,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4186,6 +4245,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4253,6 +4313,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4318,6 +4379,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4383,6 +4445,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4450,6 +4513,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4515,6 +4579,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4582,6 +4647,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4647,6 +4713,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4714,6 +4781,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4815,6 +4883,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -4912,6 +4981,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5009,6 +5079,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5106,6 +5177,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5205,6 +5277,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5302,6 +5375,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5399,6 +5473,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5496,6 +5571,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5595,6 +5671,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5692,6 +5769,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5789,6 +5867,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5886,6 +5965,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -5985,6 +6065,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6082,6 +6163,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6179,6 +6261,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6278,6 +6361,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6375,6 +6459,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6472,6 +6557,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6571,6 +6657,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6668,6 +6755,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6765,6 +6853,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6864,6 +6953,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -6961,6 +7051,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7058,6 +7149,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7157,6 +7249,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7254,6 +7347,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7351,6 +7445,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7450,6 +7545,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7547,6 +7643,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7644,6 +7741,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7743,6 +7841,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7840,6 +7939,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -7937,6 +8037,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8036,6 +8137,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8133,6 +8235,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8230,6 +8333,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8329,6 +8433,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8426,6 +8531,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8523,6 +8629,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8622,6 +8729,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8719,6 +8827,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8816,6 +8925,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -8915,6 +9025,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9012,6 +9123,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9109,6 +9221,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9208,6 +9321,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9305,6 +9419,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9402,6 +9517,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9501,6 +9617,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9598,6 +9715,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9695,6 +9813,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9794,6 +9913,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9891,6 +10011,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -9988,6 +10109,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10087,6 +10209,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10184,6 +10307,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10281,6 +10405,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10380,6 +10505,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10477,6 +10603,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10574,6 +10701,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10673,6 +10801,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10770,6 +10899,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10867,6 +10997,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -10966,6 +11097,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -11063,6 +11195,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -11162,6 +11295,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -11259,6 +11393,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
@@ -11358,6 +11493,7 @@
             "amt_loss": 0.0,
             "amt_ref": 0.0,
             "events": 0,
+            "occ": {},
             "ref_kind": "climatology"
           }
         }
