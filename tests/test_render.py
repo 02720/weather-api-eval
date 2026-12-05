@@ -37,7 +37,9 @@ def test_render_monthly_html_nonempty(tmp_path, monkeypatch):
     start = datetime(2026, 8, 1, 0, 0)
     end = datetime(2026, 8, 30, 23, 0)
     cfg = {"temp_accuracy_limits": [1, 2], "rain_threshold_mm": 0.1,
-           "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5}
+           "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5,
+           # 本用例锁的是上一代 UI 的文案与列头；生产缺省已切到 skill-v10
+           "score_scheme": "slope-v2"}
     data = build_report(["s1"], ["ecmwf_ifs"], cfg, start, end, "2026-08", is_monthly=True)
     html = render_report_html(data, title="月度报告测试")
 
@@ -361,7 +363,9 @@ def test_board_dimension_tab_is_sort_order(tmp_path, monkeypatch):
     start = datetime(2026, 8, 1, 0, 0)
     end = datetime(2026, 8, 30, 23, 0)
     cfg = {"temp_accuracy_limits": [1, 2], "rain_threshold_mm": 0.1,
-           "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5}
+           "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5,
+           # 维度页签的列头/文案断言写死在 slope-v2 的标签上
+           "score_scheme": "slope-v2"}
     data = build_report(["s1"], ["ecmwf_ifs"], cfg, start, end, "2026-08")
     html = render_report_html(data, title="维度即排序")
 
@@ -655,8 +659,12 @@ def _half_case(mb_max=-1.22, mb_min=0.32):
     分半数组的键集 = 发布方（render._half_keys）的同一把尺：
     _DAILY_TEMP_RECON_KEYS（复算充分集；r_anom 属显示集，走 §03 分半矩阵）。
     """
-    from weather_eval.evaluate import (_DAILY_TEMP_RECON_KEYS, daily_temp_score,
+    from weather_eval.evaluate import (_DAILY_TEMP_RECON_KEYS,
+                                       apply_score_scheme, daily_temp_score,
                                        display_dim_score)
+    # 这条 P2 契约锁的是 slope-v2 的"分半指标即充分统计量"；生产缺省已切到
+    # skill-v10（分半 8 项不足以复算 PQS_T），必须显式指定被锁的口径。
+    apply_score_scheme("slope-v2")
     mx = {"acc2": 80.4, "acc1": 45.2, "rmse": 1.63, "mae": 1.29,
           "mbe": mb_max, "r": 0.71, "slope": 0.96, "mbe_bdisp": 0.42}
     mn = {"acc2": 91.7, "acc1": 61.3, "rmse": 1.05, "mae": 0.86,
@@ -859,3 +867,29 @@ def test_render_replays_score_gains_in_fresh_process():
     apply_score_index_gain(None)
     apply_composite_gain(None)
     assert st.SCORE_INDEX_GAIN == ev.DEFAULT_SCORE_INDEX_GAIN
+
+
+def test_render_v10_leaderboard_switch(tmp_path, monkeypatch):
+    """生产切换的页面级验收：榜面/说明/走势都走 skill-v10，不留 v9 文案。
+
+    第一性原理：榜单分数与读者看到的解释必须来自同一个口径。只改 config
+    而不改渲染层，会得到"PQS 数字 + v9 的 50=参照说明"这种双重事实源事故。
+    """
+    _populate(tmp_path, monkeypatch)
+    start = datetime(2026, 8, 1, 0, 0)
+    end = datetime(2026, 8, 30, 23, 0)
+    cfg = {"temp_accuracy_limits": [1, 2], "rain_threshold_mm": 0.1,
+           "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5,
+           "score_scheme": "skill-v10"}
+    data = build_report(["s1"], ["ecmwf_ifs"], cfg, start, end, "2026-08")
+    html = render_report_html(data, title="skill-v10 切换验收")
+
+    assert data["meta"]["score_scheme"] == "skill-v10"
+    v10 = data["meta"]["score_v10"]
+    assert v10["scheme"] == "skill-v10" and v10["reference_flatness"]["ok"]
+    assert "PQS 综合分" in html and "PQS 怎么算" in html and "PQS 对账" in html
+    assert "proper-loss 绝对综合分" not in html
+    # 走势与分时效榜同源（score_v10.trend 直接由 lead_boards 转置）
+    board = data["leaderboards"]["hourly:1d"][0]
+    trend = data["score_trend"]["hourly"]["overall"][board["model"]]["1d"]
+    assert board["score"] is not None and trend == board["score"]

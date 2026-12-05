@@ -48,14 +48,21 @@ def test_scoring_doc_states_current_alpha_and_reference_mode():
     assert str(cfg.eval["score_ref_mode"]) == "issue_trailing"
 
 
-def test_scoring_doc_states_v9_production_scheme():
-    """生产口径必须是 skill-v9（proper-loss 第一性原理轮）。"""
+def test_scoring_doc_states_v10_production_scheme():
+    """生产口径必须是 skill-v10（PQS 轮）；v9 及更早只作历史回放。"""
     text = SCORING.read_text(encoding="utf-8")
     cfg = load_config(None)
-    assert str(cfg.eval["score_scheme"]) == "skill-v9"
-    assert "skill-v9" in text
-    assert "SS" in text and "proper" in text
-    assert "50 + 50" in text or "50+50" in text
+    assert str(cfg.eval["score_scheme"]) == "skill-v10"
+    assert str(DEFAULT_EVAL["score_scheme"]) == "skill-v10"
+    assert "生产口径：`score_scheme=skill-v10`" in text
+    assert "PQS" in text and "τ²" in text
+    # v9 定义保留、但不是生产口径（文档顶部只能有一句生产声明）
+    assert "skill-v9" in text and "SS" in text and "proper" in text
+    assert "生产口径：`score_scheme=skill-v9`" not in text
+    # 页面必须认识 v10：否则分数换了、说明仍是旧口径
+    template = (ROOT / "src" / "weather_eval" / "report" / "templates"
+                / "report.html.j2").read_text(encoding="utf-8")
+    assert "v10_family" in template
 
 
 def test_deprecated_params_are_declared_not_active_knobs():

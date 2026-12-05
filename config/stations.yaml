@@ -131,7 +131,13 @@ eval:
   #   C  = 50 + 50·(α·SS_T + (1−α)·SS_P)
   # 50 = 打平起报时刻可构造的朴素参照，100 = 完美，<50 = 不如参照。
   # 覆盖不足的格子按参照损失计入（SS=0），并另发 in_range/覆盖率。
-  score_scheme: skill-v9
+  # skill-v10（2026-12 PQS 轮，见 SCORING.md §15 / docs/skill-v10-design.md）：
+  # 温度以冻结的 CLIPER 误差尺度 τ²(ℓ) 为 0 分锚，降水用严格有界的列联表
+  # 效用 U（0 = 与永远报晴等价），两维 n-加权先累加后作比：
+  #   PQS = 100·(α·(1−E_T) + (1−α)·U)
+  # 覆盖不进分，另发 PQS_full；负分不裁剪（比免费基线还差就是差）。
+  # v9 的键全部保留，供归档月报按各自 meta.score_scheme 逐位回放。
+  score_scheme: skill-v10
   # skill-v9 证据门与降水内部权重（显式、冻结；改任一项 = 口径变更）
   score_v9_min_coverage: 0.10    # 两维覆盖率都达到该值才发布综合名次
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足

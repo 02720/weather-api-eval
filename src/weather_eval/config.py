@@ -12,10 +12,11 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "slope-v2",       # 评分口径：stations.yaml 的生产配置显式设为
-                                       # skill-v9（2026-11，proper-loss 综合分）；
-                                       # 代码内缺省保留 slope-v2，供旧夹具/归档月报
-                                       # 与直接调用回放。
+    "score_scheme": "skill-v10",      # 评分口径唯一生产缺省（2026-12 PQS 轮）。
+                                       # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
+                                       # 漏传 stations.yaml 就会静默跑出旧口径。
+                                       # 归档月报按各自 meta.score_scheme 回放，
+                                       # 测试夹具里的旧口径调用点显式传参。
     # ---- skill-v9（2026-11）proper-loss 口径 ----
     # 综合分需要两维都有足够证据、覆盖率不低于该值、降水事件数不少于门槛；
     # 否则只发布单维/观察区，不产生综合名次。

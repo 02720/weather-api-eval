@@ -5175,7 +5175,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         cell_weighting=cell_weighting, min_cell_neff=min_cell_neff,
         min_col_frac=min_col_frac, ridge=ridge, long_tail_board=long_tail,
         daily_track_weight=daily_track_weight,
-        model_issue=model_issue, m_eff=holm_m_eff, pt=pt)
+        model_issue=model_issue, m_eff=holm_m_eff, pt=pt,
+        eval_cfg=eval_cfg)
     logger.info("分块三榜（含 bootstrap）用时 %.1fs",
                 _time.perf_counter() - _t_res)
     for name, rows in resolution_out["boards"].items():
@@ -5228,6 +5229,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 r["qualified"] = s.get("score") is not None
             leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
     v9_out = resolution_out.get("v9")
+    v10_out = resolution_out.get("v10")
     if v9_out and not v10_out_lb:
         _v9_meta = v9_out.get("meta") or {}
         _v9_min_cov = float(_v9_meta.get("min_coverage") or 0.10)
@@ -5353,7 +5355,10 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     score_trend = _score_trend(models, track_sources,
                                hourly_lead_days, daily_max_offset,
                                daily_track_weight=daily_track_weight)
-    if v9_out:
+    if v10_out:
+        # v10 的趋势/迷你线必须与 PQS 分时效榜同源，不能继续画旧技能分。
+        score_trend = v10_out["trend"]
+    elif v9_out:
         # v9 的趋势图与 v9 分时效榜同源，不能继续画 v8 的桶分。
         score_trend = v9_out["trend"]
 
@@ -5393,6 +5398,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_scheme": SCORE_SCHEME,
             # skill-v9：proper-loss 口径的完整定义（权重/阈值/参照/证据门）
             "score_v9": (v9_out.get("meta") if v9_out else None),
+            # skill-v10：PQS 口径的完整定义（冻结 τ²/阈值权重/bootstrap/A7 自检）。
+            # 页面与 eval_all.json 必须从同一份 meta 复算，不能去读当前进程全局尺。
+            "score_v10": (v10_out.get("meta") if v10_out else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
             "deprecated_in_skill_v5": list(
@@ -5440,26 +5448,37 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             },
             # 锚点语义：50 不是“及格线”，也不是单一物理量；按维度分别写清。
             "score_skill_anchors": {
-                "temp": ("50=与固定日历气候态打平（同一（站, 有效时刻）对所有源、"
-                         "所有起报日共用；参照难度与 lead 无关）；"
-                         "100=正向技能完美"
-                         if is_v5_family() else
-                         "50=与 15 天气候参照打平；100=正向技能完美且校准不差于参照"),
-                "precip": (("50=ETS 0（同边际随机）；BIAS 只披露、不扣分"
-                            if is_v5_family() else
-                            "50=ETS 0（同边际随机）且 BIAS=1；"
-                            "永远报零雨因 BIAS=0 会低于 50")),
+                "temp": ("0=打平冻结 CLIPER 基线（τ² 由观测池化拟合、与参评源无关）；"
+                         "100=零误差；负分=不如免费基线"
+                         if is_v10_family() else
+                         ("50=与固定日历气候态打平（同一（站, 有效时刻）对所有源、"
+                          "所有起报日共用；参照难度与 lead 无关）；"
+                          "100=正向技能完美"
+                          if is_v5_family() else
+                          "50=与 15 天气候参照打平；100=正向技能完美且校准不差于参照")),
+                "precip": (("0=与永远报晴逐位等价；100=完美（h=事件数、fa=0）；"
+                            "负分=空报多于命中"
+                            if is_v10_family() else
+                            ("50=ETS 0（同边际随机）；BIAS 只披露、不扣分"
+                             if is_v5_family() else
+                             "50=ETS 0（同边际随机）且 BIAS=1；"
+                             "永远报零雨因 BIAS=0 会低于 50"))),
                 "composite": (
-                    "50=两维都打平固定日历气候参照；100=完美。综合分是**绝对"
-                    "技能分** 50+α(T−50)+(1−α)(P−50)，不是同台平均"
-                    if is_v8_family() else
-                    ("50=两维均打平同类参照的技能综合分 S（绝对尺度）"
-                     if is_v5_family() else
-                     "50=两维各半的组合零点，不对应单一预报")),
-                "rank": ("名次 = 综合分降序；50 是气候参照，不再表示同台平均"
-                         if is_v8_family() else
-                         ("50=本档同台平均水平；σ/τ 冻结后，温度与降水按 α 贡献"
-                          "名次方差" if is_v5_family() else None)),
+                    "0=温度打平 CLIPER 且降水与永远报晴等价；100=两维完美。"
+                    "PQS = 100·[α·(1−E_T)+(1−α)·U]，负分照发不裁剪"
+                    if is_v10_family() else
+                    ("50=两维都打平固定日历气候参照；100=完美。综合分是**绝对"
+                     "技能分** 50+α(T−50)+(1−α)(P−50)，不是同台平均"
+                     if is_v8_family() else
+                     ("50=两维均打平同类参照的技能综合分 S（绝对尺度）"
+                      if is_v5_family() else
+                      "50=两维各半的组合零点，不对应单一预报"))),
+                "rank": ("名次 = PQS 降序；0 不是同台平均，而是两维免费基线的组合零点"
+                         if is_v10_family() else
+                         ("名次 = 综合分降序；50 是气候参照，不再表示同台平均"
+                          if is_v8_family() else
+                          ("50=本档同台平均水平；σ/τ 冻结后，温度与降水按 α 贡献"
+                           "名次方差" if is_v5_family() else None))),
             },
             # skill-v5 双综合分定义与冻结参数：S 用于 §02 绝对曲线，R 用于
             # 总榜/分时效榜名次；两者不可互相替代（AX3 一号一义）。
@@ -8624,7 +8643,7 @@ def _resolution_boards_blocks(
         by_model, daily_by_model, thr_daily, thr_hourly, min_sample,
         gate_limits, bootstrap_runs, cell_weighting, min_cell_neff,
         min_col_frac, ridge, long_tail_board, daily_track_weight,
-        model_issue, m_eff=None, pt=None) -> dict:
+        model_issue, m_eff=None, pt=None, eval_cfg: dict | None = None) -> dict:
     """方案 A 的三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
 
     S(m, (块, 天桶)) = α_m + β_(块,天桶) + ε
@@ -9080,11 +9099,12 @@ def _resolution_boards_blocks(
         margin = float(all_rows[0]["score"] - all_rows[1]["score"])
         champ_pct = all_rows[0].get("champion_pct")
         tier_rows = [all_rows[0]]
-        if is_v8_family() or is_v9_family():
+        if is_v8_family() or is_v9_family() or is_v10_family():
             # 不再用边缘 CI 宽：绝对分的边缘区间含共享天气块的共同波动，
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
             # 得多，且它回答的正是"与第一名相比能不能分出高下"。
+            # v10 的 sig_vs_top 来自 score_v10 自己的配对 max-T 检验。
             tier_rows += [r for r in all_rows[1:] if not r.get("sig_vs_top")]
         elif med_ci is not None:
             tier_rows += [r for r in all_rows[1:]
@@ -9103,8 +9123,10 @@ def _resolution_boards_blocks(
             "tier_models": [r["model"] for r in tier_rows],
             "note": ("领先幅度小于中位 CI 宽或权重扰动下夺冠率 <30% 时，"
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
-                     + (" v8 的不可分辨集用配对 max-T 检验判定，"
-                        "不用边缘 CI 重叠。" if is_v8_family() else "")),
+                     + (" v8/v9/v10 的不可分辨集用配对 max-T 检验判定，"
+                        "不用边缘 CI 重叠。"
+                        if (is_v8_family() or is_v9_family() or is_v10_family())
+                        else "")),
         }
     return {
         "boards": rows_by_board, "windows": windows, "weights": weights_out,
@@ -9113,10 +9135,13 @@ def _resolution_boards_blocks(
         "panel": panel,
         "rank_diagnostics": rank_diag,
         "champion_view": champion_view,
-        "point_scores": ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
-                         if v9_out is not None else
-                         {name: designs[name].get("point_scores")
-                          for name in _BOARD_ORDER}),
+        "point_scores": (
+            {name: v10_out["point_scores"][name] for name in _BOARD_ORDER}
+            if v10_out is not None else
+            ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
+             if v9_out is not None else
+             {name: designs[name].get("point_scores")
+              for name in _BOARD_ORDER})),
         "v9": v9_out,
         "v10": v10_out,
     }

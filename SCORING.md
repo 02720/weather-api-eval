@@ -1,14 +1,14 @@
 # 评分口径（单一事实源）
 
-> **生产口径：`score_scheme=skill-v9`**（2026-11 第一性原理 proper-loss 轮；
-> 综合分由温度 MSE、降水多阈值 Brier + 雨量 MAE 三类严格适当损失在固定目标
-> 人口上先累加、最后作比得到，见 §14）。
-> `skill-v5` / `skill-v6` / `skill-v7` / `skill-v8` 仍完整保留供归档月报与
-> 历史基线逐位回放。
+> **生产口径：`score_scheme=skill-v10`**（2026-12 PQS 轮；温度相对冻结 CLIPER
+> 尺度的误差削减率与降水严格有界的列联表效用同尺合成，覆盖不进分、另发
+> `PQS_full`，见 §15）。
+> `skill-v9`（proper-loss，§14）与 `skill-v5` / `skill-v6` / `skill-v7` /
+> `skill-v8` 仍完整保留供归档月报与历史基线逐位回放。
 > 更早的 `slope-v2` / `skill-v3` / `skill-v4` 同样是历史口径，不在本文件定义
 > 范围内，按各自归档版本回放。
 
-本文件是 **skill-v8 生产口径**的唯一文字定义源。代码里的权重表
+本文件是 **skill-v10 生产口径**的唯一文字定义源。代码里的权重表
 （`TEMP_SKILL_PARTS` / `PRECIP_SKILL_PARTS`）、配置（`config/stations.yaml`）、
 报告页"评分构成"表与测试都以此为准；任何一处改动必须同步本文件，
 `tests/test_scoring_contract.py` 会在 CI 里逐项对拍。
@@ -764,7 +764,8 @@ C = 50 + 50·[α·SS_T + (1−α)·SS_P]      （生产 α = 0.5）
 > 实现：`src/weather_eval/reference_v10.py`（温度参照）、`src/weather_eval/score_v10.py`
 > （度量与发布）。设计动机与第一性原理推导见 `docs/skill-v10-design.md`。
 > 验收：`tests/test_skill_v10.py`、`scripts/parity_v9_v10.py`、`scripts/audit_v10_*.py`。
-> **生产口径仍是 `skill-v9`**；本节描述的是可并行运行、尚未切换的口径。
+> **2026-12 起为生产口径**：`config/stations.yaml` 的 `score_scheme=skill-v10`；
+> v9 的实现与 §14 定义原样保留，归档月报按各自 `meta.score_scheme` 回放。
 
 ### 15.1 为什么不再用"某个预报的误差"当 0 分锚点
 
@@ -844,14 +845,17 @@ PQS_full(s) = PQS(s)·(1 − G(s))
 
 ### 15.6 与 v9 的实测对照（真实数据，`scripts/parity_v9_v10.py`）
 
-| 指标 | 结果 | 判据 |
+| 指标 | 实测（38 块 / 33 源，2026-12-05 复跑） | 判据 |
 |---|---|---|
-| 新旧名次 Spearman | 0.715 | 口径变更是实质性的 |
-| `sd(PQS)/sd(C)` | **1.66** | ≥1.3 ⇒ 通过（差距被拉开） |
-| `corr(coverage, PQS)` | **−0.274** | `r ≤ +0.10` ⇒ 通过（无结构性抬分） |
-| 账本 `|(100−PQS) − 账单|` | **0.0100** | 精确对账 |
+| 新旧名次 Spearman | 0.332 | 口径变更是实质性的 |
+| `sd(PQS)/sd(C)` | **3.15** | ≥1.3 ⇒ 通过（差距被拉开） |
+| `corr(coverage, PQS)` | **−0.318** | `r ≤ +0.10` ⇒ 通过（无结构性抬分） |
+| 账本 `|(100−PQS) − 账单|` 最大 | **0.0050** | 精确对账（发布取整误差） |
 | A7 平坦性 | ok，`max_rel_gap = 0.0` | 通过 |
-| 池无关（A4） | 删一源，其余分数变化 **0.00e+00** | 通过 |
+| 池无关（A4） | 删一源，其余分数变化 **0.00e+00** | 通过（性质测试） |
+
+> 表中数字随数据积累变化；切换生产口径时以本机复跑
+> `python scripts/parity_v9_v10.py` 为准，判据不变。
 
 ### 15.7 已知限制
 
