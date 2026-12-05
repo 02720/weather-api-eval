@@ -18,13 +18,16 @@
 降水（`PQS_P`，−100…+100）
     严格有界的列联表效用。**不需要参照**，0 分精确锚在"与永远报晴等价"：
 
-        u_k = (h_k − fa_k) / (h_k + fa_k + E_k)      ∈ [−1, +1]
+        u_k = (h_k − fa_k) / (h_k + mi_k + fa_k)    ∈ [−1, +1]
         U   = Σ_k ω_k·u_k / Σ_k ω_k
         PQS_P = 100·U
 
+    其中 `h+mi` 是该档观测事件数、`fa` 是空报数：分母是"该档任务总量"。
+    **不能**写成 `h+fa+E_k` 且把缓存里的 `E_k ≡ h+mi` 再算一遍——那会把
+    事件数算两遍，让完美预报只拿 0.5（SCORING.md §15.3 的实测反例）。
     为什么不是 `(h−fa)/E_k`：那个没有下界（恒报 20mm 可拿到 −414），会把
-    "极差"与"一般差"压成同一个深渊、并让单源绑架尺度。分母 `h+fa+E` 是
-    "该档的任务总量"，于是 `F≡0 ⇒ u=0` 逐位精确、完美 ⇒ `u=+1`。
+    "极差"与"一般差"压成同一个深渊、并让单源绑架尺度。现在 `F≡0 ⇒ u=0`
+    逐位精确、完美 ⇒ `u=+1`。
     另见 `docs/skill-v10-design.md` §2.2 的实测对照（对数尺度 MSE 会让
     "永远报晴"拿 +48、"过度报雨一倍"拿 +82，故被否决）。
 
@@ -237,7 +240,7 @@ def _precip_counts(cell: dict, track: str, cfg: V10Config
 def precip_utility(counts: dict[str, tuple[int, int, int, int]],
                    thrs: Iterable[float],
                    weights: Iterable[float]) -> dict[str, Any]:
-    """有界列联表效用 `U = Σω_k·(h−fa)/(h+fa+E) / Σω`。
+    """有界列联表效用 `U = Σω_k·(h−fa)/(h+mi+fa) / Σω`。
 
     返回明细，便于审计"哪一档拖了后腿"。
     """
@@ -700,6 +703,8 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
       lead_boards: {"hourly:1d" ..., "all:16d": {model: {...}}}
       meta:        口径/权重/阈值/参照摘要 + A7 自检结果
       point_scores:{track: np.array}
+      trend:       {"hourly"/"daily"/"all": {"overall"/"temp"/"precip":
+                   {model: {"1d": PQS, ...}}}}，与 lead_boards 同源、不做展示缩放
     """
     cfg = cfg or V10Config()
     if spec is None:
@@ -832,6 +837,25 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
                 for mi, m in enumerate(models)
             }
 
+    # 报告页的走势线/迷你线与分时效榜必须同源：直接由 lead_boards 转置而来。
+    # v10 的 PQS 允许为负，因此不做 skill_display（那会把负分裁到 0）。
+    trend: dict[str, dict[str, dict[str, dict[str, float | None]]]] = {}
+    for track in ("hourly", "daily", "all"):
+        block: dict[str, dict[str, dict[str, float | None]]] = {
+            "overall": {}, "temp": {}, "precip": {}}
+        n_lead = D if (track == "daily" and D) else H
+        for m in models:
+            vals: dict[str, dict[str, float | None]] = {
+                "overall": {}, "temp": {}, "precip": {}}
+            for li in range(n_lead):
+                s = (lead_boards.get(f"{track}:{li + 1}d") or {}).get(m) or {}
+                vals["overall"][f"{li + 1}d"] = s.get("score")
+                vals["temp"][f"{li + 1}d"] = s.get("temp_score")
+                vals["precip"][f"{li + 1}d"] = s.get("precip_score")
+            for dim in block:
+                block[dim][m] = vals[dim]
+        trend[track] = block
+
     flat = validate_flatness(spec)
     meta = {
         "scheme": SCHEME_VERSION,
@@ -852,12 +876,13 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         "l_star_floor": float(cfg.l_star_floor),
         "definition": (
             "PQS = 100·(α·(1−E_T) + (1−α)·U)；E_T = Σω·n·(MSE/τ²)/Σω·n；"
-            "U = Σω_k·(h−fa)/(h+fa+E)/Σω_k。"
+            "U = Σω_k·(h−fa)/(h+mi+fa)/Σω_k。"
             "温度 0=打平 CLIPER，降水 0=打平永远报晴，100=完美。"),
     }
     return {
         "boards": boards,
         "lead_boards": lead_boards,
+        "trend": trend,
         "meta": meta,
         "point_scores": {
             k: np.array([(boards[k].get(m) or {}).get("score_raw") for m in models],

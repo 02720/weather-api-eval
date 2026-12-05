@@ -49,7 +49,8 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         apply_score_composite_params,
                         apply_score_slopes, daily_temp_score,
                         display_dim_score, is_v5_family, is_v7_family,
-                        is_v8_family, is_v9_family, score_map_text,
+                        is_v8_family, is_v9_family, is_v10_family,
+                        score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
 
@@ -188,6 +189,21 @@ def _r(v, nd: int = 1):
     return None if v is None else round(v, nd)
 
 
+def _fin(v, nd: int = 2):
+    """非有限值统一折成 None（页面 —），有限值按发布精度取整。
+
+    v10 的 d_*/coverage/ci 等对某些源可能是 NaN（例如该维全场缺证据）；
+    `_js_json` 用 allow_nan=False 守门，清洗必须在装配点完成，不能放宽守门。
+    """
+    if v is None:
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(f, nd) if math.isfinite(f) else None
+
+
 def _median(vals: list[float]) -> float | None:
     """统计中位数（偶数长度取两中点均值）。
 
@@ -301,11 +317,11 @@ def _slim_report(report_data: dict) -> dict:
     # 重渲染用代码缺省的 τ/σ/lead 权重去复算一份按 v6 尺度发布的分数，P2 发布
     # 不变量随即误炸（旧 bug 类别见下方注释）。
     _SKILL_SCHEMES_HERE = ("skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                           "skill-v7", "skill-v8", "skill-v9")
+                           "skill-v7", "skill-v8", "skill-v9", "skill-v10")
     if scheme in _SKILL_SCHEMES_HERE:
         apply_score_skill_k(meta.get("score_skill_k"))
         if scheme in ("skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                      "skill-v8", "skill-v9"):
+                      "skill-v8", "skill-v9", "skill-v10"):
             _floors = meta.get("score_amt_floors") or {}
             apply_score_amt_floors(_floors.get("hourly_mm"),
                                   _floors.get("daily_mm"))
@@ -314,7 +330,7 @@ def _slim_report(report_data: dict) -> dict:
                 (_pen.get("temp") or {}).get("lambda"),
                 (_pen.get("precip") or {}).get("lambda"))
         if scheme in ("skill-v5", "skill-v6", "skill-v7", "skill-v8",
-                      "skill-v9"):
+                      "skill-v9", "skill-v10"):
             _c = meta.get("score_composite") or {}
             _rk = _c.get("rank") or {}
             _lw = {
@@ -335,29 +351,40 @@ def _slim_report(report_data: dict) -> dict:
     for i, row in enumerate(lbs.get("all") or [], 1):
         board.append({
             "m": row.get("model"), "rk": i,
-            "s": row.get("score"), "t": row.get("temp_score"),
-            "p": row.get("precip_score"), "a2": _r(row.get("acc2")),
+            "s": _fin(row.get("score")), "t": _fin(row.get("temp_score")),
+            "p": _fin(row.get("precip_score")), "a2": _r(row.get("acc2")),
             "rmse": _r(row.get("rmse")), "ts": row.get("ts"),
             "ets": row.get("ets"), "lead": row.get("lead_days"),
-            "n": row.get("n"), "ci": row.get("ci90"),
+            "n": row.get("n"),
+            "ci": ([_fin(x) for x in row.get("ci90")]
+                   if row.get("ci90") else None),
             "sig": row.get("sig_vs_top"), "disp": bool(row.get("disputed")),
             "ok": bool(row.get("qualified")),
             # bootstrap 分布中心与点估计的偏差（原始分），负值=重采样均值偏低
-            "bcd": row.get("bootstrap_center_delta"),
+            "bcd": _fin(row.get("bootstrap_center_delta")),
             # C2：行级 CI 质量标记——宽/退化/不稳的区间不得混进"并列/第一梯队"
-            "ci_width": row.get("ci_width"),
+            "ci_width": _fin(row.get("ci_width")),
             "ci_wide": row.get("ci_wide"),
             "ci_degenerate": row.get("ci_degenerate"),
             "ci_degenerate_reason": row.get("ci_degenerate_reason"),
             "ci_unstable": row.get("ci_unstable"),
             # skill-v7：绝对技能分与证据披露。p 为 null 时页面显示 —，
             # 而不是把"没有证据"渲染成 50。
-            "ps": _r(row.get("precip_skill")),
+            "ps": _fin(row.get("precip_skill")),
             "pbs": row.get("precip_basis"),
-            "pes": row.get("precip_evidence_share"),
+            "pes": _fin(row.get("precip_evidence_share"), 4),
             "tbs": row.get("temp_basis"),
-            "tes": row.get("temp_evidence_share"),
+            "tes": _fin(row.get("temp_evidence_share"), 4),
             "cb": row.get("composite_basis"),
+            # skill-v10：梯队 / 责任分 / 覆盖 / 可信提前量 / 差距账单。
+            # 不参与前端排序，只供 PQS 专属披露区复算，缺字段时页面显示 —。
+            "tier": row.get("tier"), "ls": row.get("l_star"),
+            "cov": _fin(row.get("coverage"), 4),
+            "full": _fin(row.get("score_full")),
+            "dt": _fin(row.get("d_temp")),
+            "dtb": _fin(row.get("d_temp_bias")),
+            "dts": _fin(row.get("d_temp_spread")),
+            "dp": _fin(row.get("d_precip")),
         })
 
     def _curve(track: dict) -> dict:
@@ -972,7 +999,8 @@ def render_report_html(report_data: dict, title: str | None = None,
     # skill-v6 也是技能量表口径：漏掉它会让页面回落到 slope-v2 的旧权重表，
     # 于是"评分构成"表与生产权重逐项不符（single-source-of-truth 破功）。
     _skill_scheme = _scheme in ("skill-v3", "skill-v4", "skill-v5",
-                                "skill-v6", "skill-v7", "skill-v8")
+                                "skill-v6", "skill-v7", "skill-v8",
+                                "skill-v10")
     # "名次分 R / 技能分 S 是两个构念"是 v5 家族语义：模板里凡是解释这套语义的
     # 门控一律引用这里的家族判定，不得各自写死口径名（§11.8 事故类别——
     # 写死 'skill-v5' 曾让 v6 页面静默失去全部 R/S 解释，读者拿榜面的 R 去对
@@ -982,6 +1010,7 @@ def render_report_html(report_data: dict, title: str | None = None,
     _v7_family = is_v7_family(_scheme)
     _v8_family = is_v8_family(_scheme)
     _v9_family = is_v9_family(_scheme)
+    _v10_family = is_v10_family(_scheme)
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
                      else PRECIP_SCORE_PARTS)
@@ -991,6 +1020,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         v7_family=_v7_family,
         v8_family=_v8_family,
         v9_family=_v9_family,
+        v10_family=_v10_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,
