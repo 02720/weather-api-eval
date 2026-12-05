@@ -68,20 +68,68 @@ def _cfg(**kw) -> V10Config:
 
 
 def test_perfect_and_reference_anchors():
-    """A1/A2：完美 = 100；打平参照 = 0。"""
+    """A1/A2：完美 = 100；打平参照 = 每维 0、综合 25（两维各占 α）。
+
+    口径 v10（当前）：两维先归一（`S_T = max(0,1−E_T)`、`s_P = (1+U)/2`）再
+    凸混合，所以"温度打平 CLIPER + 降水与永远报晴等价"落在综合 50；
+    本用例的 `ref` 在降水维是"全部漏报"（U = −1）⇒ 0 分。
+    """
     spec = default_spec(1)
     t2 = tau2_by_lead(spec)[0]
     # 完美：rmse=0
     good = _cell(_temp(0.0), _rain(h=10, fa=0, mi=0))
-    # 打平参照：mse = tau² ⇒ E_T = 1 ⇒ PQS_T = 0；降水 U=0（永远报晴）
+    # 打平参照：mse = tau² ⇒ E_T = 1 ⇒ PQS_T = 0；
+    # 降水 U = 0（永远报晴等价）⇒ PQS_P = 50 ⇒ 综合 25
     ref = _cell(_temp(float(np.sqrt(t2))), _rain(h=0, fa=0, mi=10))
-    out = score_panel(_panel({"good": {"1": good}, "ref": {"1": ref}}),
-                      ["good", "ref"], 1, 0, _cfg(), spec=spec)
+    # 最差参照：温度折到 0、降水 U = −1（全部空报、零命中）⇒ 两维都 0
+    worst = _cell(_temp(3.0 * float(np.sqrt(t2))), _rain(h=0, fa=100, mi=0))
+    out = score_panel(_panel({"good": {"1": good}, "ref": {"1": ref},
+                              "worst": {"1": worst}}),
+                      ["good", "ref", "worst"], 1, 0, _cfg(), spec=spec)
     b = out["boards"]["all"]
     assert b["good"]["score_raw"] == pytest.approx(100.0, abs=0.01)
-    assert b["ref"]["score_raw"] == pytest.approx(0.0, abs=0.01)
     assert b["ref"]["temp_score_raw"] == pytest.approx(0.0, abs=0.01)
-    assert b["ref"]["precip_score_raw"] == pytest.approx(0.0, abs=0.01)
+    assert b["ref"]["precip_score_raw"] == pytest.approx(50.0, abs=0.01)
+    assert b["ref"]["score_raw"] == pytest.approx(25.0, abs=0.01)
+    assert b["worst"]["temp_score_raw"] == pytest.approx(0.0, abs=1e-9)
+    assert b["worst"]["precip_score_raw"] == pytest.approx(0.0, abs=1e-9)
+    assert b["worst"]["score_raw"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_scores_are_bounded_and_never_negative():
+    """值域：两维与综合恒在 [0, 100]；比免费基线更差折到 0（不再出负分）。"""
+    spec = default_spec(1)
+    t2 = tau2_by_lead(spec)[0]
+    cells = {
+        # 比 CLIPER 差 3 倍误差 ⇒ E_T = 9 ⇒ 温度维折到 0，不得为负
+        "awful": {"1": _cell(_temp(3.0 * float(np.sqrt(t2))), _rain(h=0, fa=90, mi=10))},
+        "bad": {"1": _cell(_temp(1.5 * float(np.sqrt(t2))), _rain(h=1, fa=40, mi=9))},
+        "mid": {"1": _cell(_temp(float(np.sqrt(t2))), _rain(h=6, fa=6, mi=4))},
+        "great": {"1": _cell(_temp(0.1), _rain(h=10, fa=0, mi=0))},
+    }
+    names = list(cells)
+    out = score_panel(_panel(cells), names, 1, 0, _cfg(), spec=spec)
+    b = out["boards"]["all"]
+    for m in names:
+        for k in ("score_raw", "temp_score_raw", "precip_score_raw"):
+            assert 0.0 - 1e-9 <= b[m][k] <= 100.0 + 1e-9, (m, k, b[m][k])
+    assert b["awful"]["temp_score_raw"] == pytest.approx(0.0, abs=1e-9)
+    # 温度维折到 0，但降水维仍有正值 ⇒ 综合分不低于 0（不再是负分）
+    assert b["awful"]["precip_score_raw"] > 0.0
+    assert b["awful"]["score_raw"] > 0.0
+    # 单调：越差的分不高于越好的分
+    assert (b["awful"]["score_raw"] <= b["bad"]["score_raw"]
+            <= b["mid"]["score_raw"] <= b["great"]["score_raw"])
+
+
+def test_normalized_scales():
+    """`temp_skill` / `precip_skill` 的端点与中线。"""
+    from weather_eval.score_v10 import precip_skill, temp_skill
+
+    assert temp_skill(np.array([0.0, 0.5, 1.0, 3.0])).tolist() == [1.0, 0.5, 0.0, 0.0]
+    assert precip_skill(np.array([-1.0, 0.0, 1.0])).tolist() == [0.0, 0.5, 1.0]
+    # 归一后与旧口径的关系：U>0 时 PQS_P = 50·(1+U)
+    assert precip_skill(np.array([0.4]))[0] == pytest.approx(0.7, abs=1e-12)
 
 
 def test_monotone_in_temperature_error():
@@ -124,13 +172,14 @@ def test_precip_utility_properties():
 
 
 def test_dry_forecast_scores_zero_precip():
-    """A10 / P1：『永远报晴』的降水分精确为 0。"""
+    """A10 / P1：『永远报晴』的降水分精确落在中点（U=0 ⇒ 50）。"""
     spec = default_spec(1)
     dry = _cell(_temp(1.0), _rain(h=0, fa=0, mi=10))
     out = score_panel(_panel({"dry": {"1": dry}}), ["dry"], 1, 0, _cfg(),
                       spec=spec)
+    # 与永远报晴等价 ⇒ 降水维落在归一后的中线 50（旧口径为 0）
     assert out["boards"]["all"]["dry"]["precip_score_raw"] == pytest.approx(
-        0.0, abs=1e-9)
+        50.0, abs=1e-9)
 
 
 def test_ledger_adds_up():

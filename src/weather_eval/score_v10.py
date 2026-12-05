@@ -7,20 +7,24 @@
 ========
 
 温度（`PQS_T`，0–100）
-    相对 **CLIPER 基线**（持久性 + 年循环）的误差削减率：
+    相对 **CLIPER 基线**（持久性 + 年循环）的误差削减率，先归一、再压缩：
 
         E_T(s) = Σ_c ω_c·n_c·(ℓ_T(s,c) / τ²_T(c))  /  Σ_c ω_c·n_c
-        PQS_T  = 100·(1 − E_T)
+        S_T    = σ(E_T) ≡ max(0, 1 − E_T)          ← "至少不比免费基线差"的技能占比
+        PQS_T  = 100·S_T
 
-    0 = 打平免费基线，100 = 完美，<0 = 不如基线。`τ²_T` 由 `reference_v10`
+    0 = 打平或差于免费基线，100 = 完美。`τ²_T` 由 `reference_v10`
     冻结给出（与源、与参评池、与难度全部无关）⇒ 增删源不改变幸存者分数。
+    `σ` 只压掉 E_T>1 的"比免费基线还差"那一段（见"为什么是 σ∘线性"）。
 
-降水（`PQS_P`，−100…+100）
-    严格有界的列联表效用。**不需要参照**，0 分精确锚在"与永远报晴等价"：
+降水（`PQS_P`，0–100）
+    严格有界的列联表效用，同样先归一、再压缩。**不需要参照**，
+    0 分精确锚在"与永远报晴等价"：
 
         u_k = (h_k − fa_k) / (h_k + mi_k + fa_k)    ∈ [−1, +1]
-        U   = Σ_k ω_k·u_k / Σ_k ω_k
-        PQS_P = 100·U
+        U   = Σ_k ω_k·u_k / Σ_k ω_k                 ∈ [−1, +1]
+        s_P = (1 + U) / 2                           ∈ [0, 1]
+        PQS_P = 100·s_P
 
     其中 `h+mi` 是该档观测事件数、`fa` 是空报数：分母是"该档任务总量"。
     **不能**写成 `h+fa+E_k` 且把缓存里的 `E_k ≡ h+mi` 再算一遍——那会把
@@ -32,18 +36,35 @@
     "永远报晴"拿 +48、"过度报雨一倍"拿 +82，故被否决）。
 
 综合
-    `PQS = 100·(α·(1−E_T) + (1−α)·U)`，α = 0.5。
+    `PQS = 100·(α·S_T + (1−α)·s_P)`，α = 0.5。
+
+为什么是 σ∘线性（第一性原理，最小改动）
+    两维的自然量都被 100 挡住：`S_T = 1 − E_T ≤ 1`、`U ≤ 1`，**没有任何一格
+    能超过 100 分**；而"比免费基线还差"的下限完全取决于池子里最差的源，
+    没有物理含义。把负半段压到 0 后：
+
+    * 值域恰好 `[0, 100]`，0/100 都在真实数据上可达 —— 普通用户读得懂；
+    * 映射单调不降、且在 `0` 处右连续 ⇒ 只把**序**里的"更差"并列，不反转；
+    * 线性段斜率 = 1 ⇒ 温度维除截断外与旧口径同尺；降水维乘 0.5，
+      因为 `U∈[−1,1]` 的两端都由"全部报对/全部报错"定义，必须归一才对称；
+    * 凸混合（`α·S_T+(1−α)·s_P`）保凹 ⇒ Jensen 只偏向更稳的源（可接受）；
+    * 同一变换下 `skill = 1 − 离完美距离/基线距离` 逐位成立（见
+      `perfect_gap`），账本与 A9 语义不变。
+    选 σ∘线性而不是别的曲线，是因为它**不引入任何新参数**：唯一要决定的是
+    "负半段折成 0"，而那是"0 = 打平免费基线"这个既有锚点的直接推论。
 
 覆盖：**不进分数**
     未覆盖的命题不进分子分母（`PQS` = "在它能报的范围内有多准"）；
     另给 `PQS_full = PQS·(1 − G)`（"只用这一家覆盖全部需求"的责任分）与 `G`。
 
-离完美：三项精确对账
+离完美：三项精确对账（先把每维还原到 0–100 尺度）
     `100 − PQS = α·(D_T,bias + D_T,spread) + (1−α)·D_P`，
-    其中 `D_T,bias = 100·n·bias²/τ²`、`D_T,spread = 100·n·σ²/τ²`、`D_P = 100·(1−U)`。
+    其中 `D_T,bias`、`D_T,spread` 已含 σ 压缩（`E_T<1` 时与旧口径逐位相同）、
+    `D_P = 100·(1 − s_P) = 50·(1 − U)`。
     观测噪声与可预报性只做**披露**，不做减法（`docs/.../§2.7` 解释了为什么
     "可达上限 = 100 − P0"这种写法在数学上闭不住）。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -429,23 +450,55 @@ def aggregate(temp_cells: _TrackCells, precip_cells: _TrackCells | None,
                                 / tau2[None, :, :], 0.0), axis=(1, 2))
     n_spread = np.nansum(np.where(ok_b, ww * temp_cells.n * temp_cells.spread2
                                   / tau2[None, :, :], 0.0), axis=(1, 2))
+    # 账本必须与发布分同一泛函：σ 压缩后 E_T>1 的"超出部分"不再计账，
+    # 因此 D_T_bias = 100·(1−S_T) − D_T_spread 且下限 0（见 `_score`）。
     with np.errstate(invalid="ignore", divide="ignore"):
-        out["D_T_bias"] = np.where(nb > 0, 100.0 * n_bias / nb, np.nan)
-        out["D_T_spread"] = np.where(nb > 0, 100.0 * n_spread / nb, np.nan)
-        out["D_T"] = np.where(den_t > 0, 100.0 * num_t / den_t, np.nan)
+        d_spread = np.where(nb > 0, 100.0 * n_spread / nb, np.nan)
+        d_total = np.where(den_t > 0, 100.0 * (1.0 - temp_skill(num_t / den_t)), np.nan)
+        out["D_T_spread"] = d_spread
+        out["D_T_bias"] = np.where(np.isfinite(d_spread),
+                                   np.clip(d_total - d_spread, 0.0, None), np.nan)
+        out["D_T"] = d_total
 
-    out["D_P"] = 100.0 * (1.0 - out["U_P"])
+    out["D_P"] = 100.0 * (1.0 - precip_skill(out["U_P"]))
     out["events"] = (np.nansum(np.where(ok_p, precip_cells.events, 0.0), axis=(1, 2))
                      if precip_cells is not None else np.zeros(M))
     return out
 
 
+def temp_skill(e_t: Any) -> np.ndarray:
+    """温度维的归一技能 `S_T = σ(E_T) = max(0, 1 − E_T)` ∈ [0, 1]。
+
+    `E_T ≤ 1` ⇔ 不比 CLIPER 差，这一段与旧口径的 `(1 − E_T)` 逐位相同；
+    `E_T > 1`（比免费基线还差）折到 0 —— 见模块 docstring "为什么是 σ∘线性"。
+    """
+    return np.clip(1.0 - np.asarray(e_t, dtype=float), 0.0, None)
+
+
+def precip_skill(u_p: Any) -> np.ndarray:
+    """降水维的归一技能 `s_P = (1 + U)/2` ∈ [0, 1]。
+
+    `U = −1`（全部空报、零命中）⇒ 0；`U = 0`（与永远报晴等价）⇒ 50；
+    `U = +1`（完美）⇒ 100。归一是必须的：`U` 的两端都由"全部报错/全部报对"
+    定义，不归一就无法与温度维同尺相加。
+    """
+    return np.clip((1.0 + np.asarray(u_p, dtype=float)) / 2.0, 0.0, 1.0)
+
+
+def perfect_gap(e_t: Any, u_p: Any, alpha: float) -> np.ndarray:
+    """离完美的 0–100 距离 `100 − PQS`（与 `_score` 同一泛函，供账本使用）。"""
+    a = np.clip(np.asarray(alpha, dtype=float), 0.0, 1.0)
+    return 100.0 * (a * (1.0 - temp_skill(e_t)) + (1.0 - a) * (1.0 - precip_skill(u_p)))
+
+
 def _score(agg: dict[str, np.ndarray], alpha: float) -> dict[str, np.ndarray]:
+    """把聚合量变成发布分。两维各自先归一（`temp_skill` / `precip_skill`）、
+    再凸混合，因此结果恒在 `[0, 100]`，负半段被折到 0（见模块 docstring）。"""
     with np.errstate(invalid="ignore"):
-        pqs_t = 100.0 * (1.0 - agg["E_T"])
-        pqs_p = 100.0 * agg["U_P"]
-        pqs = 100.0 * (alpha * (1.0 - agg["E_T"]) + (1.0 - alpha) * agg["U_P"])
-    return {"pqs_t": pqs_t, "pqs_p": pqs_p, "pqs": pqs}
+        s_t = temp_skill(agg["E_T"])
+        s_p = precip_skill(agg["U_P"])
+        pqs = 100.0 * (alpha * s_t + (1.0 - alpha) * s_p)
+    return {"pqs_t": 100.0 * s_t, "pqs_p": 100.0 * s_p, "pqs": pqs}
 
 
 def combine_tracks(a: dict[str, Any] | None, b: dict[str, Any] | None,
@@ -513,8 +566,12 @@ def compose_from_aggregates(agg_h: dict[str, np.ndarray],
                 (wh * np.nan_to_num(bh * nh) + wd * np.nan_to_num(bd * nd)) / tot_n,
                 np.nan)
     with np.errstate(invalid="ignore"):
-        out["D_T"] = 100.0 * out["E_T"]
-    out["D_P"] = 100.0 * (1.0 - out["U_P"])
+        out["D_T"] = 100.0 * (1.0 - temp_skill(out["E_T"]))
+        out["D_T_bias"] = np.where(
+            np.isfinite(out["D_T_bias"]),
+            np.clip(out["D_T"] - np.nan_to_num(out["D_T_spread"]), 0.0, None),
+            np.nan)
+    out["D_P"] = 100.0 * (1.0 - precip_skill(out["U_P"]))
     out["events"] = np.asarray(agg_h["events"]) + np.asarray(
         agg_d["events"] if "events" in agg_d else 0.0)
     return out
@@ -539,8 +596,9 @@ def _per_lead_scores(cells: _TrackCells, w: np.ndarray, tau2: np.ndarray,
     den_p = np.nansum(np.where(ok_p, w[None, :, :] * cells.n_p, 0.0), axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
         u_p = np.where(den_p > 0, num_p / den_p, np.nan)
-    return {"pqs_t": 100.0 * (1.0 - e_t), "pqs_p": 100.0 * u_p,
-            "pqs": 100.0 * (cfg.alpha * (1.0 - e_t) + (1.0 - cfg.alpha) * u_p)}
+    s_t, s_p = temp_skill(e_t), precip_skill(u_p)
+    return {"pqs_t": 100.0 * s_t, "pqs_p": 100.0 * s_p,
+            "pqs": 100.0 * (cfg.alpha * s_t + (1.0 - cfg.alpha) * s_p)}
 
 
 def _bootstrap_blocks(agg_h: dict[str, np.ndarray],
@@ -569,7 +627,7 @@ def _bootstrap_blocks(agg_h: dict[str, np.ndarray],
     with np.errstate(invalid="ignore", divide="ignore"):
         e_t = np.where(den_b[:, :, 0] > 0, num_b[:, :, 0] / den_b[:, :, 0], np.nan)
         u_p = np.where(den_b[:, :, 1] > 0, num_b[:, :, 1] / den_b[:, :, 1], np.nan)
-    return 100.0 * (cfg.alpha * (1.0 - e_t) + (1.0 - cfg.alpha) * u_p)
+    return 100.0 * (cfg.alpha * temp_skill(e_t) + (1.0 - cfg.alpha) * precip_skill(u_p))
 
 
 def _onehot(idx: np.ndarray, k: int) -> np.ndarray:
@@ -810,7 +868,10 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
                 "d_temp_bias": round(float(agg["D_T_bias"][mi]), 2),
                 "d_temp_spread": round(float(agg["D_T_spread"][mi]), 2),
                 "d_precip": round(float(agg["D_P"][mi]), 2),
-                "gap_to_perfect": round(100.0 - float(v), 2) if np.isfinite(v) else None,
+                # 账本口径的"离完美"（与 D_* 同一泛函，不受发布取整影响）
+                "gap_to_perfect": (round(float(perfect_gap(agg["E_T"][mi],
+                                                          agg["U_P"][mi], cfg.alpha)), 2)
+                                   if np.isfinite(v) else None),
                 "tier": lab[mi],
                 "ci90": summ[m]["ci90"],
                 "champion_pct": summ[m]["champion_pct"],
@@ -838,7 +899,8 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
             }
 
     # 报告页的走势线/迷你线与分时效榜必须同源：直接由 lead_boards 转置而来。
-    # v10 的 PQS 允许为负，因此不做 skill_display（那会把负分裁到 0）。
+    # v10 的 PQS 已经是 [0, 100]（负半段在 `_score` 里折掉），因此不需要
+    # skill_display，也不该再叠一层裁剪（那会与榜面分不同源）。
     trend: dict[str, dict[str, dict[str, dict[str, float | None]]]] = {}
     for track in ("hourly", "daily", "all"):
         block: dict[str, dict[str, dict[str, float | None]]] = {
@@ -875,9 +937,18 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         "obs_noise_temp_c": float(cfg.obs_noise_temp_c),
         "l_star_floor": float(cfg.l_star_floor),
         "definition": (
-            "PQS = 100·(α·(1−E_T) + (1−α)·U)；E_T = Σω·n·(MSE/τ²)/Σω·n；"
+            "PQS = 100·(α·S_T + (1−α)·s_P)；S_T = max(0, 1−E_T)，"
+            "E_T = Σω·n·(MSE/τ²)/Σω·n；s_P = (1+U)/2，"
             "U = Σω_k·(h−fa)/(h+mi+fa)/Σω_k。"
-            "温度 0=打平 CLIPER，降水 0=打平永远报晴，100=完美。"),
+            "两维各自归一后凸混合 ⇒ 值域 [0, 100]。"
+            "0=打平或差于免费基线，100=完美；两维的 50 分别对应"
+            "\"温度削减一半误差\"与\"降水空报命中相抵\"。"),
+        "range": [0.0, 100.0],
+        "anchor_notes": {
+            "temp": "0=打平 CLIPER；50=误差减半；100=零误差（E_T>1 折到 0）",
+            "precip": "0=全部空报零命中；50=与永远报晴等价（U=0）；100=完美",
+            "composite": "0=两维都打到下限；100=两维完美",
+        },
     }
     return {
         "boards": boards,
