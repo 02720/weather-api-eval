@@ -1291,18 +1291,25 @@ def _v9_precip_stats(obs_vals, fcst_vals, thresholds,
            else np.ones(len(thresholds), dtype=float))
     wsum = float(tws.sum()) if tws.size else 0.0
     occ_loss = occ_ref = 0.0
+    # skill-v10：逐阈值的 2×2 计数必须**随块缓存落盘**。v9 只存聚合后的
+    # occ_loss/occ_ref，而 occ_ref=(H+MI)/n 是"永远报晴"的误分类率、不是
+    # 事件数 ⇒ 从它无法还原 (h, fa, mi)，v10 的有界效用 U=(h−fa)/(h+mi+fa)
+    # 就无从计算（实测 11785 个格全部缺该字段，双跑直接跑出 0 个合格源）。
+    # 这里只**新增**一个字段，不改 v9 的任何数值。
+    occ_counts: dict[str, list[int]] = {}
     if n and wsum > 0:
         for k, thr in enumerate(thresholds):
             obb = ob >= float(thr)
             fbb = fb >= float(thr)
+            h = int((obb & fbb).sum())
+            fa = int((~obb & fbb).sum())
+            mi = int((obb & ~fbb).sum())
+            occ_counts[f"{float(thr):g}"] = [h, fa, mi, n - h - fa - mi]
             if ref_p is not None:
                 p = np.asarray(ref_p[k], dtype=float)[m]
                 mb = float(np.mean((fbb.astype(float) - obb.astype(float)) ** 2))
                 rb = float(np.mean((p - obb.astype(float)) ** 2))
             else:
-                h = int((obb & fbb).sum())
-                fa = int((~obb & fbb).sum())
-                mi = int((obb & ~fbb).sum())
                 mb = (fa + mi) / float(n)
                 rb = (h + mi) / float(n)
             occ_loss += tws[k] * mb
@@ -1333,6 +1340,8 @@ def _v9_precip_stats(obs_vals, fcst_vals, thresholds,
         "amt_ref": round(float(amt_ref), 8),
         # 降水事件证据量：≥1mm 的观测时次/日数（独立于任何模型）
         "events": int((raw_o[valid] >= 1.0).sum()),
+        # skill-v10：逐档 2×2 计数（h, fa, mi, cn）。**新增字段**，不影响 v9。
+        "occ": occ_counts,
         "ref_kind": ("climatology" if ref_p is not None else "always_dry"),
     }
 
@@ -1620,7 +1629,8 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
                                      wet_threshold=threshold))
     # skill-v9：proper 损失的可加原料（多阈值列联 + 雨量误差和）。只随 v9
     # 口径落盘，避免给 v5-v8 的历史块平白增加体积。
-    if is_v9_family():
+    # skill-v10 复用同一份充分统计量（它需要逐档 2×2 计数），所以一并纳入。
+    if is_v9_family() or is_v10_family():
         thrs = (V9_HOURLY_THRESHOLDS if str(grade_kind).lower() == "1h"
                 else V9_DAILY_THRESHOLDS)
         tws = (V9_HOURLY_THRESHOLD_WEIGHTS if str(grade_kind).lower() == "1h"
@@ -2301,7 +2311,18 @@ SCORE_SKILL_CENTER = 50.0
 #: "技能量表"家族：这些口径的分都是 50=无技巧 / 100=完美（相对 slope-v2 的
 #: 0~100 换算分）。
 SKILL_SCHEMES = ("skill-v3", "skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                 "skill-v8", "skill-v9")
+                 "skill-v8", "skill-v9", "skill-v10")
+
+
+def is_v10_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v10**（PQS：相对冻结基线的绝对技能综合分）。
+
+    v10 复用 v9 的分块面板与逐格充分统计量，但**发布分**由 `score_v10` 重新
+    聚合：温度用 CLIPER 冻结尺度 `τ²` 作分母、降水用严格有界的列联表效用
+    `U`、聚合改为 n-加权（名义权重 = 有效权重）。覆盖不进分数，另发
+    `PQS_full`（责任分）。详见 `docs/skill-v10-design.md`。
+    """
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v10"
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
@@ -2358,7 +2379,7 @@ def is_v6_family(scheme: str | None = None) -> bool:
     v7 继承这四条；v5 分支原样保留，供归档月报回放。
     """
     return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v6", "skill-v7", "skill-v8", "skill-v9")
+        "skill-v6", "skill-v7", "skill-v8", "skill-v9", "skill-v10")
 
 
 def is_v5_family(scheme: str | None = None) -> bool:
@@ -2370,7 +2391,7 @@ def is_v5_family(scheme: str | None = None) -> bool:
     v3/v4 仍返回 False。
     """
     return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v5", "skill-v6", "skill-v7", "skill-v8", "skill-v9")
+        "skill-v5", "skill-v6", "skill-v7", "skill-v8", "skill-v9", "skill-v10")
 
 # skill-v4：雨量技能分母下限（mm；按轨分别配置）与校准扣分项的下行预算。
 SCORE_AMT_FLOOR_HOURLY = 0.05
@@ -2512,7 +2533,7 @@ def apply_score_scheme(scheme: str | None) -> None:
     global SCORE_SCHEME
     s = str(scheme or "slope-v2").strip().lower()
     if s not in ("slope-v2", "skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                 "skill-v7", "skill-v8", "skill-v9"):
+                 "skill-v7", "skill-v8", "skill-v9", "skill-v10"):
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
 
@@ -5186,8 +5207,28 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             leaderboards[key] = _rank_rows(rows, keys=("score",))
     # skill-v9：分时效榜也由 proper-loss 重新发布。主榜已在
     # `_resolution_boards_blocks` 内覆盖；这里覆盖 "hourly:Nd/daily:Nd/all:Nd"。
+    v10_out_lb = resolution_out.get("v10")
+    if v10_out_lb:
+        for key in list(leaderboards):
+            if key in _BOARD_ORDER:
+                continue
+            board = v10_out_lb["lead_boards"].get(key)
+            if not board:
+                continue
+            for r in leaderboards[key]:
+                s = board.get(r.get("model")) or {}
+                if not s:
+                    continue
+                r["score"] = s.get("score")
+                r["score_raw"] = s.get("score")
+                r["temp_score"] = s.get("temp_score")
+                r["precip_score"] = s.get("precip_score")
+                r["temp_score_raw"] = s.get("temp_score")
+                r["precip_score_raw"] = s.get("precip_score")
+                r["qualified"] = s.get("score") is not None
+            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
     v9_out = resolution_out.get("v9")
-    if v9_out:
+    if v9_out and not v10_out_lb:
         _v9_meta = v9_out.get("meta") or {}
         _v9_min_cov = float(_v9_meta.get("min_coverage") or 0.10)
         _v9_min_ev = int(_v9_meta.get("min_events") or 30)
@@ -6888,7 +6929,7 @@ def _segment_board(S: np.ndarray, W: np.ndarray | None, cols: list[int],
 # 新源 7 天后拿到的就是正式分数、正式名次和正式 CI；证据量少带来的不确定性由
 # 经验贝叶斯收缩（stats.eb_shrink）与更宽的 bootstrap 区间如实披露。
 # ============================================================================
-_BLOCK_SCHEMA = 6   # skill-v6 参照：固定日历气候态（lead 无关、跨源共用）
+_BLOCK_SCHEMA = 7   # skill-v10：v9 降水格新增逐档 2×2 计数（occ）
 
 # 分块缓存里只存入分/展示真正用到的字段（温度 8 项 + 样本量，降水 8 项 + 样本量）。
 _BLOCK_TEMP_KEYS = ("n", "n_eff", "rmse", "mae", "mbe", "acc1", "acc2", "r",
@@ -8426,6 +8467,59 @@ def _clip100(v: float | None) -> float | None:
     return round(max(0.0, min(100.0, float(v))), 2)
 
 
+def _overlay_v10_rows(rows: list[dict], scores: dict[str, dict]) -> None:
+    """把 skill-v10 的发布分覆盖到既有榜行（骨架/诊断列沿用 v8 路径）。
+
+    v10 的分数来自 `score_v10` 的 **n-加权先累加后作比**（温度对 CLIPER 的 τ²
+    作比、降水用有界列联表效用）。这里只改"发布分及其分解"，不碰其余诊断列，
+    确保页面上的每个数字都能从 `PQS / D_* / U` 复算。
+
+    **不做 `_clip100`**：v10 的 `PQS` 允许为负（"比免费基线还差"），把负分
+    截成 0 会丢掉"差多少"这一信息（v9 把 `zmtq_v1` 的 in_range 0.0 与
+    "一般差"混为一谈，正是这个原因）。展示层自行决定如何标负值。
+    """
+    for r in rows:
+        s = scores.get(r.get("model"))
+        if not s:
+            continue
+        c = s.get("score_raw")
+        t = s.get("temp_score_raw")
+        p = s.get("precip_score_raw")
+        r["score"] = c
+        r["score_raw"] = c
+        r["temp_score"] = t
+        r["precip_score"] = p
+        r["temp_skill"] = t
+        r["precip_skill"] = p
+        r["temp_score_raw"] = t
+        r["precip_score_raw"] = p
+        r["in_range_score"] = s.get("in_range_score")
+        r["in_range_temp_score"] = s.get("in_range_temp_score")
+        r["in_range_precip_score"] = s.get("in_range_precip_score")
+        r["score_full"] = s.get("score_full")
+        r["coverage"] = s.get("coverage")
+        r["coverage_temp"] = s.get("coverage_temp")
+        r["coverage_precip"] = s.get("coverage_precip")
+        r["gap_to_perfect"] = s.get("gap_to_perfect")
+        # v10 的差距账单（可精确加回 100 − PQS）
+        r["d_temp"] = s.get("d_temp")
+        r["d_temp_bias"] = s.get("d_temp_bias")
+        r["d_temp_spread"] = s.get("d_temp_spread")
+        r["d_precip"] = s.get("d_precip")
+        r["tier"] = s.get("tier")
+        r["l_star"] = s.get("l_star")
+        r["v10_events"] = s.get("events")
+        r["ci90"] = s.get("ci90")
+        r["champion_pct"] = s.get("champion_pct")
+        r["sig_vs_top"] = s.get("sig_vs_top")
+        r["p_vs_top"] = s.get("p_vs_top")
+        r["qualified"] = c is not None
+        r["composite_basis"] = "both" if (t is not None and p is not None) else (
+            "temp_only" if t is not None else "precip_only" if p is not None else "none")
+        r["temp_basis"] = "measured" if t is not None else "no_evidence"
+        r["precip_basis"] = "measured" if p is not None else "no_evidence"
+
+
 def _overlay_v9_rows(rows: list[dict], scores: dict[str, dict],
                      min_coverage: float = 0.10,
                      min_events: int = 30) -> None:
@@ -8544,6 +8638,25 @@ def _resolution_boards_blocks(
     H, D = hourly_lead_days, daily_max_offset
     v9_out = None
     v9_cfg = None
+    v10_out = None
+    if is_v10_family():
+        from .reference_v10 import default_spec, load_spec
+        from .score_v10 import V10Config, score_panel as _score_panel_v10
+        _tau_path = (eval_cfg or {}).get(
+            "score_v10_tau_file", "config/reference/skill-v10.json")
+        try:
+            v10_spec = load_spec(_tau_path, leads=max(int(H), int(D)))
+        except (OSError, ValueError) as _e:
+            logger.warning("skill-v10 参照文件不可用（%s），退回缺省 CLIPER: %s",
+                           _tau_path, _e)
+            v10_spec = default_spec(max(int(H), int(D)))
+        v10_cfg = V10Config(
+            alpha=float(SCORE_COMPOSITE_ALPHA),
+            lead_weights=tuple(SCORE_LEAD_WEIGHTS),
+            min_sample=int(min_sample),
+            bootstrap_runs=int(max(100, bootstrap_runs)),
+        )
+        v10_out = _score_panel_v10(panel, models, H, D, v10_cfg, spec=v10_spec)
     if is_v9_family():
         from .score_v9 import V9Config, score_panel
         v9_cfg = V9Config(
@@ -8817,7 +8930,9 @@ def _resolution_boards_blocks(
                              for i, m in enumerate(models)},
             thr_hourly=thr_hourly, thr_daily=thr_daily,
             facts_cache=row_facts)
-        if v9_out is not None:
+        if v10_out is not None and name in v10_out["boards"]:
+            _overlay_v10_rows(rows_by_board[name], v10_out["boards"][name])
+        elif v9_out is not None:
             _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
                              min_coverage=(v9_cfg.min_coverage if v9_cfg else 0.10),
                              min_events=(v9_cfg.min_events if v9_cfg else 30))
@@ -8897,7 +9012,10 @@ def _resolution_boards_blocks(
             r["p_vs_top"] = b.get("p_vs_top") if rankable else None
             r["bootstrap_center_delta"] = (b.get("bootstrap_center_delta")
                                            if rankable else None)
-        if v9_out is not None:
+        if v10_out is not None and name in v10_out["boards"]:
+            # v10 的 CI/冠军频率/显著性由它自己的分块 bootstrap 直接给出。
+            _overlay_v10_rows(rows_by_board[name], v10_out["boards"][name])
+        elif v9_out is not None:
             # v9 的 CI/冠军频率/显著性由 proper-loss 的分块 bootstrap 直接给出；
             # 旧的 rank_score bootstrap 只用来填骨架，这里覆盖回 v9 口径。
             _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
@@ -9000,6 +9118,7 @@ def _resolution_boards_blocks(
                          {name: designs[name].get("point_scores")
                           for name in _BOARD_ORDER}),
         "v9": v9_out,
+        "v10": v10_out,
     }
 
 
