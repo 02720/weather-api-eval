@@ -137,6 +137,10 @@ eval:
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
   score_v9_occ_weight: 0.50      # 降水：晴雨/多阈值 Brier 占 50%
   score_v9_amt_weight: 0.50      # 降水：全样本雨量 MAE 占 50%
+  # skill-v10（PQS）：温度参照的冻结 CLIPER 尺度文件。缺失时退回缺省 CLIPER，
+  # 并在 meta.reference.source 标 "default"（不静默假装是拟合值）。
+  # 生成：python scripts/build_reference_v10.py --write
+  score_v10_tau_file: config/reference/skill-v10.json
   # D4（skill-v6）：R 的按榜冻结尺度（hourly / daily 各一组逐列 μ/σ/φ）。
   # 由 scripts/freeze_rank_scale.py --write 录制；改了它必须重冻结基线。
   # 总榜不单独存：它是两轨的横向拼接，读取时按段组装。

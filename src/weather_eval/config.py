@@ -23,6 +23,9 @@ DEFAULT_EVAL = {
     "score_v9_min_events": 30,
     # 降水维内部：晴雨/多阈值判别 与 雨量大小 的显式价值权重。
     "score_v9_occ_weight": 0.50,
+    # skill-v10：温度参照的冻结 CLIPER 尺度文件（缺失则退回 default_spec 并在
+    # meta.reference.source 标注 "default"，不会静默假装是拟合值）。
+    "score_v10_tau_file": "config/reference/skill-v10.json",
     "score_v9_amt_weight": 0.50,
     "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
                                        # 基础厚度；run_anchored 回放仍为起报前 W 天
