@@ -141,13 +141,30 @@ eval:
   # 放弃免费基线，只测“用户实际拿到多少效用”：温度 1/(1+(RMSE/σ_T)²)，
   # 降水逐阈值平衡有雨/无雨；缺报=0 效用且分母保留。值域恒 [0,100]，无负分；
   # CFU/100 = 覆盖率 × 覆盖内效用，一个榜 + 分项列回答全部问题。
-  score_scheme: skill-v11
+  # skill-v12（2026-12 AFS 同台公平实力分，见 SCORING.md §17）：
+  # 50 = 打平气候态/朴素基线，100 = 完美，0 = 最差；缺报/短时效按 50 计入；
+  # 晚接入用同台桥接校正难度；空块不进分母；降水加频率偏差护栏与证据权重。
+  # AFS = 50 + C·(A_covered−50)，覆盖 C 单独披露，不再用缺报=0 把覆盖折进分数。
+  score_scheme: skill-v12
   # 温度效用半衰尺度（°C）：2°C 误差 = 50% 效用。显式价值选择，不是拟合值。
   score_v11_sigma_temp_c: 2.0
   # lead 需求半衰期（天）：1–3d 权重高、15–16d 接近 0。
   score_v11_lead_half_life_days: 3.5
   # 降水阈值进主分的最小独立观测事件数（设计队列合计）。
   score_v11_min_events: 30
+  # skill-v12 参数（显式、冻结；改任一项 = 口径变更）
+  score_v12_beta_occ: 0.70          # 降水维：晴雨决策 vs 雨量量级
+  score_v12_core_leads: 10          # 核心窗口 1–10 天；11–16 天只做延伸期诊断
+  score_v12_lead_half_life_days: 3.5
+  score_v12_evidence_ref_events: 60.0
+  score_v12_bias_tol: 1.5           # 降水频率偏差容忍带
+  score_v12_bias_gamma: 1.2         # 带外二次折扣强度（只压正支）
+  score_v12_amount_bias_tol: 2.0
+  score_v12_amount_bias_gamma: 1.0
+  score_v12_bridge_min_blocks: 3
+  score_v12_anchor_frac: 0.8
+  score_v12_min_rank_blocks: 3
+  score_v12_tier_min_diff: 2.0
   # skill-v9 证据门与降水内部权重（显式、冻结；改任一项 = 口径变更）
   score_v9_min_coverage: 0.10    # 两维覆盖率都达到该值才发布综合名次
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
