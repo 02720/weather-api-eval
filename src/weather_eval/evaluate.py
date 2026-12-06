@@ -5456,7 +5456,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "alpha_sensitivity": _alpha_rows,
             "scheme": "skill-v12",
             "note": ("v12 的 α 敏感性由同一份温度/降水分与各自覆盖重算；"
-                     "lead 半衰期/核心窗口/护栏的敏感性见 SCORING.md §17.7 "
+                     "lead 半衰期/全时效窗口/护栏的敏感性见 SCORING.md §17.7 "
                      "与审计脚本（不把旧 rank_score 的扰动混进来）。"),
         }
     elif v11_out:
@@ -8664,7 +8664,7 @@ def _overlay_v12_rows(rows: list[dict], scores: dict[str, dict]) -> None:
 
     v12 的 **综合分 = AFS = 50 + C·(A_covered−50)**：
       * `skill_score` = A_covered（覆盖内相对气候态的技能分）；
-      * `coverage` = C（核心窗口内实际交付的目标权重份额）；
+      * `coverage` = C（综合窗口内实际交付的目标权重份额）；
       * 缺报/短时效按 50（气候态）计入，晚接入用同台桥接校正难度。
     因此 `u_cond` 字段现在表示“覆盖内技能/100”，不再是 v11 的绝对效用；
     页面文案必须同步（见 SCORING.md §17）。
@@ -8704,7 +8704,7 @@ def _overlay_v12_rows(rows: list[dict], scores: dict[str, dict]) -> None:
         r["tenure_blocks"] = s.get("tenure_blocks")
         r["first_block"] = s.get("first_block")
         r["horizon_days"] = s.get("horizon_days")
-        # v12 的“覆盖时效”按核心窗口内实际有数据的 lead 计；旧骨架的
+        # v12 的“覆盖时效”按综合窗口内实际有数据的 lead 计；旧骨架的
         # lead_days 是更早口径的字段，保留会让页面显示 15 天而分数只算 10 天。
         r["lead_days"] = s.get("horizon_days")
         r["lead_temp_days"] = s.get("horizon_days")
@@ -8921,7 +8921,7 @@ def _resolution_boards_blocks(
             beta_occ=float(_v12.get("score_v12_beta_occ", 0.7)),
             lead_half_life_days=float(
                 _v12.get("score_v12_lead_half_life_days", 3.5)),
-            core_leads=int(_v12.get("score_v12_core_leads", 10)),
+            full_leads=int(_v12.get("score_v12_full_leads", 16)),
             evidence_ref_events=float(
                 _v12.get("score_v12_evidence_ref_events", 60.0)),
             bias_tol=float(_v12.get("score_v12_bias_tol", 1.5)),

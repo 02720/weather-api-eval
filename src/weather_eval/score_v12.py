@@ -13,7 +13,7 @@
 
 * `A_covered`：**覆盖内实力分**——在源实际给出的预报上，相对免费气候态
   消除了多少可消除的损失；`50` = 打平气候态，`100` = 完美，`0` = 最差；
-* `C`：核心窗口（1–10 天）内，源实际交付的目标权重份额；
+* `C`：综合窗口（默认 1–16 天，按源实际提供的 lead）内，源实际交付的目标权重份额；
 * 缺报、短时效、数据缺口按 **50（气候态）** 计入，不按 0 效用；
 * 晚接入 / 窗口前段没有抓取：用**同台桥接**校正难度，不扣“工龄”分；
 * 空块（没有任何设计源有数据）不进入分母。
@@ -111,8 +111,9 @@ class V12Config:
     beta_occ: float = 0.7
     # lead 需求半衰期（天）。
     lead_half_life_days: float = 3.5
-    # 核心窗口：1..core_leads 进综合分；更长的 lead 只做延伸期诊断。
-    core_leads: int = 10
+    # 全时效综合分：1..full_leads 进 AFS（受数据最大 lead 限制）。
+    # 一个榜：不再另发短窗口分；长时效是否可用交由 lead 权重与覆盖 C 决定。
+    full_leads: int = 16
     # 小时/日两个任务的价值权重。
     track_weight_hourly: float = 0.5
     track_weight_daily: float = 0.5
@@ -399,6 +400,11 @@ def _lead_weighted(score: np.ndarray, coverage: np.ndarray,
     if total <= 0:
         z = np.zeros(score.shape[:2])
         return z, z.copy(), z.copy(), z.copy()
+    # lead_w 可能短于完整数组；按它的长度截取前 L 个 lead。
+    n = lw.shape[2]
+    score = score[:, :, :n]
+    coverage = coverage[:, :, :n]
+    skill = skill[:, :, :n]
     s = (score * lw).sum(axis=2) / total
     c = (coverage * lw).sum(axis=2) / total
     num = np.where(np.isfinite(skill), skill * coverage * lw, 0.0).sum(axis=2) / total
@@ -773,7 +779,7 @@ def _empty_result(models: list[str], cfg: V12Config,
             "scheme": SCHEME_VERSION,
             "alpha": cfg.alpha,
             "beta_occ": cfg.beta_occ,
-            "core_leads": cfg.core_leads,
+            "full_leads": int(Lfull),
             "definition": "没有可用目标案例；不发布分数（—），不是 0 或 50。",
             "empty": True,
             "reason": reason,
@@ -799,7 +805,7 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
     """
     cfg = cfg or V12Config()
     H, D = int(hourly_leads), int(daily_leads)
-    Lc = min(int(cfg.core_leads), max(H, D))
+    Lfull = min(int(cfg.full_leads), max(H, D))
     if not models:
         raise ValueError("models 不能为空")
     blocks = panel.get("blocks") or []
@@ -811,11 +817,11 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
     K = len(blocks)
 
     # ---- 设计侧原料 ----
-    dh = _extract_temp(panel, design_models, "hourly", None, min(H, Lc), cfg.min_sample)
-    dx = _extract_temp(panel, design_models, "daily", "max", min(D, Lc), cfg.min_sample)
-    dn = _extract_temp(panel, design_models, "daily", "min", min(D, Lc), cfg.min_sample)
-    dph = _extract_precip(panel, design_models, "hourly", min(H, Lc), cfg)
-    dpd = _extract_precip(panel, design_models, "daily", min(D, Lc), cfg)
+    dh = _extract_temp(panel, design_models, "hourly", None, min(H, Lfull), cfg.min_sample)
+    dx = _extract_temp(panel, design_models, "daily", "max", min(D, Lfull), cfg.min_sample)
+    dn = _extract_temp(panel, design_models, "daily", "min", min(D, Lfull), cfg.min_sample)
+    dph = _extract_precip(panel, design_models, "hourly", min(H, Lfull), cfg)
+    dpd = _extract_precip(panel, design_models, "daily", min(D, Lfull), cfg)
 
     # ---- 非空块：某分量至少有一个设计源有数据 ----
     def _block_present(raw) -> np.ndarray:
@@ -840,11 +846,11 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         K = len(blocks)
         panel = _slice_panel(panel, keep_idx)
         # 重新抽取（块数变了）
-        dh = _extract_temp(panel, design_models, "hourly", None, min(H, Lc), cfg.min_sample)
-        dx = _extract_temp(panel, design_models, "daily", "max", min(D, Lc), cfg.min_sample)
-        dn = _extract_temp(panel, design_models, "daily", "min", min(D, Lc), cfg.min_sample)
-        dph = _extract_precip(panel, design_models, "hourly", min(H, Lc), cfg)
-        dpd = _extract_precip(panel, design_models, "daily", min(D, Lc), cfg)
+        dh = _extract_temp(panel, design_models, "hourly", None, min(H, Lfull), cfg.min_sample)
+        dx = _extract_temp(panel, design_models, "daily", "max", min(D, Lfull), cfg.min_sample)
+        dn = _extract_temp(panel, design_models, "daily", "min", min(D, Lfull), cfg.min_sample)
+        dph = _extract_precip(panel, design_models, "hourly", min(H, Lfull), cfg)
+        dpd = _extract_precip(panel, design_models, "daily", min(D, Lfull), cfg)
         present_th = _block_present(dh) | _block_present(dx) | _block_present(dn)
         present_ph = _block_present(dph)
         present_pd = _block_present(dpd)
@@ -853,23 +859,23 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
     if same_design:
         rh, rx, rn, rph, rpd = dh, dx, dn, dph, dpd
     else:
-        rh = _extract_temp(panel, models, "hourly", None, min(H, Lc), cfg.min_sample)
-        rx = _extract_temp(panel, models, "daily", "max", min(D, Lc), cfg.min_sample)
-        rn = _extract_temp(panel, models, "daily", "min", min(D, Lc), cfg.min_sample)
-        rph = _extract_precip(panel, models, "hourly", min(H, Lc), cfg)
-        rpd = _extract_precip(panel, models, "daily", min(D, Lc), cfg)
+        rh = _extract_temp(panel, models, "hourly", None, min(H, Lfull), cfg.min_sample)
+        rx = _extract_temp(panel, models, "daily", "max", min(D, Lfull), cfg.min_sample)
+        rn = _extract_temp(panel, models, "daily", "min", min(D, Lfull), cfg.min_sample)
+        rph = _extract_precip(panel, models, "hourly", min(H, Lfull), cfg)
+        rpd = _extract_precip(panel, models, "daily", min(D, Lfull), cfg)
 
     # ---- 阈值证据权重（只由设计侧观测决定） ----
-    ev_h, om_h = _threshold_evidence(panel, design_models, "hourly", min(H, Lc), cfg)
-    ev_d, om_d = _threshold_evidence(panel, design_models, "daily", min(D, Lc), cfg)
+    ev_h, om_h = _threshold_evidence(panel, design_models, "hourly", min(H, Lfull), cfg)
+    ev_d, om_d = _threshold_evidence(panel, design_models, "daily", min(D, Lfull), cfg)
 
     # ---- 分量定义 ----
     comps: list[dict[str, Any]] = []
     # 温度：三个目标
     for name, raw, track, part, L in (
-            ("t_hourly", rh, "hourly", None, min(H, Lc)),
-            ("t_max", rx, "daily", "max", min(D, Lc)),
-            ("t_min", rn, "daily", "min", min(D, Lc))):
+            ("t_hourly", rh, "hourly", None, min(H, Lfull)),
+            ("t_max", rx, "daily", "max", min(D, Lfull)),
+            ("t_min", rn, "daily", "min", min(D, Lfull))):
         present = _block_present(raw)
         comps.append({"name": name, "kind": "temp", "track": track,
                       "part": part, "leads": L, "raw": raw,
@@ -881,8 +887,8 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
                       "anchor": _anchor_mask(raw.has, present, cfg)})
     # 降水：两条轨道
     for name, raw, track, L, om in (
-            ("p_hourly", rph, "hourly", min(H, Lc), om_h),
-            ("p_daily", rpd, "daily", min(D, Lc), om_d)):
+            ("p_hourly", rph, "hourly", min(H, Lfull), om_h),
+            ("p_daily", rpd, "daily", min(D, Lfull), om_d)):
         present = _block_present(raw)
         comps.append({"name": name, "kind": "precip", "track": track,
                       "leads": L, "raw": raw,
@@ -918,18 +924,19 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
     # ---- 维度合成 ----
     by_name = {c["name"]: c for c in comps}
 
-    def _dim(names: list[str], weights: Sequence[float]):
+    def _dim(names: list[str], weights: Sequence[float],
+             lead_key: str = "lead_w"):
         parts = []
         for name in names:
             c = by_name[name]
             s, cov, num, den = _lead_weighted(
-                c["score"], c["coverage"], c["skill"], c["lead_w"])
+                c["score"], c["coverage"], c["skill"], c[lead_key])
             parts.append((s, cov.copy(), num, den))
         return _combine(parts, weights)
 
     twh, twd = cfg.track_weights()
     tgw = list(cfg.temp_target_weights)
-    # 总榜：温度三目标、降水两轨
+    # 全时效总榜：温度三目标、降水两轨（1..full_leads）
     T_all = _dim(["t_hourly", "t_max", "t_min"], tgw)
     P_all = _dim(["p_hourly", "p_daily"], [twh, twd])
     # 小时榜：逐小时温度 + 小时降水
@@ -1029,6 +1036,7 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         out: dict[str, dict] = {}
         has_any = np.array([np.isfinite(point[mi]) and c[0, mi] > 0
                             for mi in range(len(models))])
+
         # 首块与 horizon
         first_block = []
         horizon = []
@@ -1202,7 +1210,7 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         "scheme": SCHEME_VERSION,
         "alpha": cfg.alpha,
         "beta_occ": cfg.beta_occ,
-        "core_leads": cfg.core_leads,
+        "full_leads": int(Lfull),
         "lead_half_life_days": cfg.lead_half_life_days,
         "track_weights": {"hourly": twh, "daily": twd},
         "temp_target_weights": list(cfg.temp_target_weights),
@@ -1234,10 +1242,11 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
             "温度用 MSE 技能；降水用类平衡晴雨决策分（含频率偏差护栏与独立事件"
             "阈值权重）加雨量 MAE 技能；50=打平气候态/朴素基线，100=完美，0=最差；"
             "缺报、短时效、数据缺口按 50 计入；晚接入用同台桥接校正难度；"
-            "空块不进入分母。"),
+            "空块不进入分母。综合分覆盖 1–full_leads 天（按源实际提供的 lead）；"
+            "长时效的坏预报会拉低 A_covered，不提供长时效只降低覆盖 C。"),
         "anchors_semantics": {
             "100": "所有目标案例完美",
-            "50": "打平免费气候态/朴素基线（温度=气候态 MSE，降水=气候概率 Brier）",
+            "50": "打平免费气候态/朴素基线（温度=气候态 MSE，降水=无信息决策/恒晴/恒雨）",
             "0": "相对气候态的损失达到或超过 2 倍（技能 ≤ −1）",
             "negative": "不允许；技能先裁剪到 [−1,1] 再映射",
         },

@@ -40,8 +40,8 @@ DEFAULT_EVAL = {
     # 50 = 打平气候态；100 = 完美；0 = 最差；缺报/短时效按 50 计入。
     # 降水维内部：晴雨决策 vs 雨量量级 的价值权重。
     "score_v12_beta_occ": 0.70,
-    # 核心窗口：1..core_leads 进综合分；更长 lead 只做延伸期诊断。
-    "score_v12_core_leads": 10,
+    # 全时效综合分：1..full_leads 进 AFS（受数据最大 lead 限制）。
+    "score_v12_full_leads": 16,
     "score_v12_lead_half_life_days": 3.5,
     # 阈值证据参考量：独立事件数达到它时权重为 1。
     "score_v12_evidence_ref_events": 60.0,
