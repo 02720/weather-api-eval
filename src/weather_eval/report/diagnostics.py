@@ -1322,7 +1322,8 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
             # v8 的 α 是**技能分**权重，不存在"理想方差份额 α²/(...)"这个量；
             # 实际份额由两维真实离散度决定，见 tracks.all 的 temp/precip share。
             "effective_variance_share": (
-                None if str(SCORE_SCHEME) in ("skill-v8", "skill-v9", "skill-v10") else
+                None if str(SCORE_SCHEME) in ("skill-v8", "skill-v9", "skill-v10",
+                                               "skill-v11") else
                 round(alpha ** 2 / (alpha ** 2 + (1 - alpha) ** 2), 3)),
             "tracks": {"all": {
                 "temp_share": round(t_share, 3),

@@ -12,7 +12,7 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v10",      # 评分口径唯一生产缺省（2026-12 PQS 轮）。
+    "score_scheme": "skill-v11",      # 评分口径唯一生产缺省（2026-12 CFU 单榜轮）。
                                        # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
                                        # 漏传 stations.yaml 就会静默跑出旧口径。
                                        # 归档月报按各自 meta.score_scheme 回放，
@@ -28,6 +28,14 @@ DEFAULT_EVAL = {
     # meta.reference.source 标注 "default"，不会静默假装是拟合值）。
     "score_v10_tau_file": "config/reference/skill-v10.json",
     "score_v9_amt_weight": 0.50,
+    # ---- skill-v11（2026-12）CFU 单榜效用口径 ----
+    # 温度效用半衰尺度 σ_T（°C）：误差等于它时效用正好 50%。这是显式公共
+    # 价值选择，不是拟合参数；改它 = 口径变更。
+    "score_v11_sigma_temp_c": 2.0,
+    # lead 需求半衰期（天）：逐日指数权重，1d 权重 1、半衰期处 0.5。
+    "score_v11_lead_half_life_days": 3.5,
+    # 降水阈值进入主分所需的最小独立事件数（设计队列合计）。
+    "score_v11_min_events": 30,
     "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
                                        # 基础厚度；run_anchored 回放仍为起报前 W 天
     "score_ref_min_days": 5,          # 参照最少历史天数；不足 → 参照不可用，不出分

@@ -1134,15 +1134,17 @@ def test_daily_temp_only_extension_disclosed_not_scored(tmp_path, monkeypatch):
     # 总榜的降水维取两轨最远（逐小时 lead 48h → 2 天），与日榜的 1 天并不矛盾
     assert all_row["lead_rain_days"] == 2
 
-    # 综合分缺一即缺：只有温度半边的那些天桶，综合分必须是 None，
-    # 但温度分必须可见（同一天桶内与满分工的源同难度，是这家的真实水平）
+    # skill-v11 起，缺一维不再是"综合分判死"：缺报=0 效用且分母保留，
+    # 所以只有温度半边时综合分 = α×温度分（α=0.5），降水维发布 None
+    # （"没有证据"与"交付了 0 效用"必须分开）。温度分仍然可见。
     daily_lead_rows = {off: next(r for r in data["leaderboards"][f"daily:{off}d"]
                                  if r["model"] == "geovis_v1")
                        for off in (2, 3, 4)}
     for off, row in daily_lead_rows.items():
-        assert row["score"] is None, off          # 综合分判死
-        assert row["temp_score"] is not None, off  # 温度分可见
+        assert row["temp_score"] is not None, off
         assert row["precip_score"] is None, off
+        assert row["score"] == pytest.approx(0.5 * row["temp_score"], abs=0.02), off
+        assert row["coverage_precip"] == 0.0, off
 
 
 def test_temp_metrics_cyeva_regression_args_complete():
@@ -2374,6 +2376,14 @@ def test_board_composite_is_dimension_mean_by_construction(tmp_path, monkeypatch
             if row.get("score") is None:
                 continue
             checked += 1
+            # skill-v11：缺一维时该维发布 None（缺报按 0 效用计入综合分），
+            # 此时恒等式退化为 score = α×另一维；两维都有值时仍是平均值。
+            if row["temp_score"] is None or row["precip_score"] is None:
+                only = row["temp_score"] if row["temp_score"] is not None \
+                    else row["precip_score"]
+                assert row["score"] == pytest.approx(0.5 * only, abs=0.02), (
+                    board, row["model"], row["score"], only)
+                continue
             # 展示层在 [0,100] 截断；只在三元组都未被截断时比较原始恒等式
             vals = (row["score"], row["temp_score"], row["precip_score"])
             if any(v <= 0.0 or v >= 100.0 for v in vals):

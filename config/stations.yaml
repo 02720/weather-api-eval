@@ -137,7 +137,17 @@ eval:
   #   PQS = 100·(α·(1−E_T) + (1−α)·U)
   # 覆盖不进分，另发 PQS_full；负分不裁剪（比免费基线还差就是差）。
   # v9 的键全部保留，供归档月报按各自 meta.score_scheme 逐位回放。
-  score_scheme: skill-v10
+  # skill-v11（2026-12 CFU 单榜轮，见 docs/single-board-cfu-design.md）：
+  # 放弃免费基线，只测“用户实际拿到多少效用”：温度 1/(1+(RMSE/σ_T)²)，
+  # 降水逐阈值平衡有雨/无雨；缺报=0 效用且分母保留。值域恒 [0,100]，无负分；
+  # CFU/100 = 覆盖率 × 覆盖内效用，一个榜 + 分项列回答全部问题。
+  score_scheme: skill-v11
+  # 温度效用半衰尺度（°C）：2°C 误差 = 50% 效用。显式价值选择，不是拟合值。
+  score_v11_sigma_temp_c: 2.0
+  # lead 需求半衰期（天）：1–3d 权重高、15–16d 接近 0。
+  score_v11_lead_half_life_days: 3.5
+  # 降水阈值进主分的最小独立观测事件数（设计队列合计）。
+  score_v11_min_events: 30
   # skill-v9 证据门与降水内部权重（显式、冻结；改任一项 = 口径变更）
   score_v9_min_coverage: 0.10    # 两维覆盖率都达到该值才发布综合名次
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
