@@ -50,7 +50,7 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         apply_score_slopes, daily_temp_score,
                         display_dim_score, is_v5_family, is_v7_family,
                         is_v8_family, is_v9_family, is_v10_family,
-                        is_v11_family,
+                        is_v11_family, is_v12_family,
                         score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
@@ -1024,6 +1024,7 @@ def render_report_html(report_data: dict, title: str | None = None,
     _v9_family = is_v9_family(_scheme)
     _v10_family = is_v10_family(_scheme)
     _v11_family = is_v11_family(_scheme)
+    _v12_family = is_v12_family(_scheme)
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
                      else PRECIP_SCORE_PARTS)
@@ -1035,6 +1036,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         v9_family=_v9_family,
         v10_family=_v10_family,
         v11_family=_v11_family,
+        v12_family=_v12_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,

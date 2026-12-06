@@ -12,7 +12,7 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v11",      # 评分口径唯一生产缺省（2026-12 CFU 单榜轮）。
+    "score_scheme": "skill-v12",      # 评分口径唯一生产缺省（2026-12 AFS 同台公平实力分）。
                                        # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
                                        # 漏传 stations.yaml 就会静默跑出旧口径。
                                        # 归档月报按各自 meta.score_scheme 回放，
@@ -36,6 +36,29 @@ DEFAULT_EVAL = {
     "score_v11_lead_half_life_days": 3.5,
     # 降水阈值进入主分所需的最小独立事件数（设计队列合计）。
     "score_v11_min_events": 30,
+    # ---- skill-v12（2026-12）AFS 同台公平实力分 ----
+    # 50 = 打平气候态；100 = 完美；0 = 最差；缺报/短时效按 50 计入。
+    # 降水维内部：晴雨决策 vs 雨量量级 的价值权重。
+    "score_v12_beta_occ": 0.70,
+    # 核心窗口：1..core_leads 进综合分；更长 lead 只做延伸期诊断。
+    "score_v12_core_leads": 10,
+    "score_v12_lead_half_life_days": 3.5,
+    # 阈值证据参考量：独立事件数达到它时权重为 1。
+    "score_v12_evidence_ref_events": 60.0,
+    # 降水频率偏差护栏：容忍带内不罚，带外二次折扣，只压不抬。
+    "score_v12_bias_tol": 1.5,
+    "score_v12_bias_gamma": 1.2,
+    # 雨量偏差护栏（更宽，因为雨量重尾）。
+    "score_v12_amount_bias_tol": 2.0,
+    "score_v12_amount_bias_gamma": 1.0,
+    # 同台桥接：源在某分量/lead 上至少覆盖这么多块才做桥接。
+    "score_v12_bridge_min_blocks": 3,
+    # 锚点面板：覆盖至少该比例非空块的源。
+    "score_v12_anchor_frac": 0.8,
+    # 进入正式名次所需的最少有效块数（约 3 周）。
+    "score_v12_min_rank_blocks": 3,
+    # 阅读档位：每 2 分一档，保证档位随分数单调；显著性另见配对差。
+    "score_v12_tier_min_diff": 2.0,
     "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
                                        # 基础厚度；run_anchored 回放仍为起报前 W 天
     "score_ref_min_days": 5,          # 参照最少历史天数；不足 → 参照不可用，不出分

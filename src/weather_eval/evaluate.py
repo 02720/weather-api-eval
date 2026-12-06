@@ -1630,7 +1630,8 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
     # skill-v9：proper 损失的可加原料（多阈值列联 + 雨量误差和）。只随 v9
     # 口径落盘，避免给 v5-v8 的历史块平白增加体积。
     # skill-v10 复用同一份充分统计量（它需要逐档 2×2 计数），所以一并纳入。
-    if is_v9_family() or is_v10_family() or is_v11_family():
+    if (is_v9_family() or is_v10_family() or is_v11_family()
+            or is_v12_family()):
         thrs = (V9_HOURLY_THRESHOLDS if str(grade_kind).lower() == "1h"
                 else V9_DAILY_THRESHOLDS)
         tws = (V9_HOURLY_THRESHOLD_WEIGHTS if str(grade_kind).lower() == "1h"
@@ -2311,7 +2312,8 @@ SCORE_SKILL_CENTER = 50.0
 #: "技能量表"家族：这些口径的分都是 50=无技巧 / 100=完美（相对 slope-v2 的
 #: 0~100 换算分）。
 SKILL_SCHEMES = ("skill-v3", "skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                 "skill-v8", "skill-v9", "skill-v10", "skill-v11")
+                 "skill-v8", "skill-v9", "skill-v10", "skill-v11",
+                 "skill-v12")
 
 
 def is_v10_family(scheme: str | None = None) -> bool:
@@ -2334,6 +2336,18 @@ def is_v11_family(scheme: str | None = None) -> bool:
     值域恒为 `[0,100]`，不存在负分。详见 `docs/single-board-cfu-design.md`。
     """
     return (SCORE_SCHEME if scheme is None else scheme) == "skill-v11"
+
+
+def is_v12_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v12**（AFS 同台公平实力分）。
+
+    v12 把“准确度”和“覆盖”拆开：`AFS = 50 + C·(A_covered−50)`。
+    `A_covered` 是覆盖内相对气候态的技能分（温度 MSE 技能、降水类平衡
+    晴雨决策分 + 雨量技能）；`50` = 打平气候态，`100` = 完美，`0` = 最差；
+    缺报/短时效按 50 计入；晚接入用同台桥接校正难度；空块不进分母。
+    详见 `score_v12.py` 与 `SCORING.md §17`。
+    """
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v12"
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
@@ -2404,7 +2418,7 @@ def is_v5_family(scheme: str | None = None) -> bool:
     """
     return (SCORE_SCHEME if scheme is None else scheme) in (
         "skill-v5", "skill-v6", "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-        "skill-v11")
+        "skill-v11", "skill-v12")
 
 # skill-v4：雨量技能分母下限（mm；按轨分别配置）与校准扣分项的下行预算。
 SCORE_AMT_FLOOR_HOURLY = 0.05
@@ -2547,7 +2561,7 @@ def apply_score_scheme(scheme: str | None) -> None:
     s = str(scheme or "slope-v2").strip().lower()
     if s not in ("slope-v2", "skill-v3", "skill-v4", "skill-v5", "skill-v6",
                  "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-                 "skill-v11"):
+                 "skill-v11", "skill-v12"):
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
 
@@ -5275,6 +5289,16 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     v9_out = resolution_out.get("v9")
     v10_out = resolution_out.get("v10")
     v11_out = resolution_out.get("v11")
+    v12_out = resolution_out.get("v12")
+    if v12_out:
+        for key in list(leaderboards):
+            if key in _BOARD_ORDER:
+                continue
+            board = v12_out.get("lead_boards", {}).get(key)
+            if not board:
+                continue
+            _overlay_v12_rows(leaderboards[key], board)
+            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
     if v9_out and not v10_out_lb and not v11_out:
         _v9_meta = v9_out.get("meta") or {}
         _v9_min_cov = float(_v9_meta.get("min_coverage") or 0.10)
@@ -5400,7 +5424,42 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     score_trend = _score_trend(models, track_sources,
                                hourly_lead_days, daily_max_offset,
                                daily_track_weight=daily_track_weight)
-    if v11_out:
+    if v12_out:
+        score_trend = v12_out["trend"]
+        # v12 的 α 敏感性：T/P 两列已经内含各自的覆盖（缺报=50），
+        # 直接按 α 重新凸混合即可，不需要重跑桥接/阈值权重。
+        _v12_rows = [(m, r) for m, r in (v12_out["boards"].get("all") or {}).items()
+                     if r.get("qualified") and r.get("score") is not None]
+        _macro = []
+        _alpha_rows = []
+        for _a in (0.3, 0.5, 0.7):
+            cand = []
+            for _m, _r in _v12_rows:
+                _t, _p = _r.get("temp_score"), _r.get("precip_score")
+                if _t is None or _p is None:
+                    continue
+                cand.append((_r["score"] if _a == 0.5 else
+                             (_a * _t + (1.0 - _a) * _p), _m))
+            if not cand:
+                continue
+            cand.sort(key=lambda x: -x[0])
+            _top = [{"model": m, "score": round(float(s), 2)}
+                    for s, m in cand[:5]]
+            _alpha_rows.append({"alpha": _a, "top": _top})
+            _macro.append({"alpha": _a, "model": cand[0][1],
+                           "score": round(float(cand[0][0]), 2)})
+        weight_sensitivity = {
+            "runs": 0, "n_parts": 2,
+            "macro_weight_range": [0.3, 0.7],
+            "champions": [], "macro_champions": _macro,
+            "lead_weight_shares": {}, "lead_schemes": [],
+            "alpha_sensitivity": _alpha_rows,
+            "scheme": "skill-v12",
+            "note": ("v12 的 α 敏感性由同一份温度/降水分与各自覆盖重算；"
+                     "lead 半衰期/核心窗口/护栏的敏感性见 SCORING.md §17.7 "
+                     "与审计脚本（不把旧 rank_score 的扰动混进来）。"),
+        }
+    elif v11_out:
         score_trend = v11_out["trend"]
     elif v10_out:
         # v10 的趋势/迷你线必须与 PQS 分时效榜同源，不能继续画旧技能分。
@@ -5450,6 +5509,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_v10": (v10_out.get("meta") if v10_out else None),
             # skill-v11：CFU 单榜口径（无基线、无负分、覆盖/条件效用可分解）。
             "score_v11": (v11_out.get("meta") if v11_out else None),
+            # skill-v12：AFS 同台公平实力分（50=气候态、晚接入桥接、降水护栏）。
+            "score_v12": ((resolution_out.get("v12") or {}).get("meta")
+                          if isinstance(resolution_out, dict) else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
             "deprecated_in_skill_v5": list(
@@ -8597,6 +8659,72 @@ def _overlay_v11_rows(rows: list[dict], scores: dict[str, dict]) -> None:
         r["precip_basis"] = "measured" if p is not None else "no_evidence"
 
 
+def _overlay_v12_rows(rows: list[dict], scores: dict[str, dict]) -> None:
+    """把 skill-v12 的 AFS 发布分覆盖到既有榜行。
+
+    v12 的 **综合分 = AFS = 50 + C·(A_covered−50)**：
+      * `skill_score` = A_covered（覆盖内相对气候态的技能分）；
+      * `coverage` = C（核心窗口内实际交付的目标权重份额）；
+      * 缺报/短时效按 50（气候态）计入，晚接入用同台桥接校正难度。
+    因此 `u_cond` 字段现在表示“覆盖内技能/100”，不再是 v11 的绝对效用；
+    页面文案必须同步（见 SCORING.md §17）。
+    """
+    for r in rows:
+        s = scores.get(r.get("model"))
+        if not s:
+            continue
+        score = s.get("score")
+        cov = s.get("coverage")
+        no_data = cov is not None and float(cov or 0) <= 0
+        r["score"] = score if not no_data else None
+        r["score_raw"] = s.get("score_raw")
+        r["temp_score"] = s.get("temp_score")
+        r["precip_score"] = s.get("precip_score")
+        r["temp_skill"] = s.get("temp_skill")
+        r["precip_skill"] = s.get("precip_skill")
+        r["temp_score_raw"] = s.get("temp_score_raw")
+        r["precip_score_raw"] = s.get("precip_score_raw")
+        r["coverage"] = cov
+        r["coverage_temp"] = s.get("coverage_temp")
+        r["coverage_precip"] = s.get("coverage_precip")
+        r["u_cond"] = s.get("u_cond")
+        r["u_cond_temp"] = s.get("u_cond_temp")
+        r["u_cond_precip"] = s.get("u_cond_precip")
+        r["gap_to_perfect"] = s.get("gap_to_perfect")
+        r["tier"] = s.get("tier")
+        r["l_star"] = s.get("l_star")
+        r["ci90"] = s.get("ci90")
+        r["champion_pct"] = s.get("champion_pct")
+        r["sig_vs_top"] = s.get("sig_vs_top")
+        r["p_vs_top"] = s.get("p_vs_top")
+        r["afs"] = s.get("score")
+        r["skill_score"] = s.get("skill_score")
+        r["service_score"] = s.get("service_score")
+        r["n_blocks"] = s.get("n_blocks")
+        r["tenure_blocks"] = s.get("tenure_blocks")
+        r["first_block"] = s.get("first_block")
+        r["horizon_days"] = s.get("horizon_days")
+        # v12 的“覆盖时效”按核心窗口内实际有数据的 lead 计；旧骨架的
+        # lead_days 是更早口径的字段，保留会让页面显示 15 天而分数只算 10 天。
+        r["lead_days"] = s.get("horizon_days")
+        r["lead_temp_days"] = s.get("horizon_days")
+        r["lead_rain_days"] = s.get("horizon_days")
+        r["qualified"] = bool(s.get("qualified")) and score is not None
+        r["evidence_note"] = s.get("evidence_note")
+        r["evidence_short"] = ("合格" if r["qualified"]
+                               else (s.get("evidence_note") or "观察中"))
+        r["rain_evidence_short"] = False
+        r["composite_basis"] = (
+            "both" if (s.get("temp_score") is not None
+                       and s.get("precip_score") is not None) else
+            "temp_only" if s.get("temp_score") is not None else
+            "precip_only" if s.get("precip_score") is not None else "none")
+        r["temp_basis"] = ("measured" if s.get("temp_score") is not None
+                           else "no_evidence")
+        r["precip_basis"] = ("measured" if s.get("precip_score") is not None
+                             else "no_evidence")
+
+
 def _overlay_v10_rows(rows: list[dict], scores: dict[str, dict]) -> None:
     """把 skill-v10 的发布分覆盖到既有榜行（骨架/诊断列沿用 v8 路径）。
 
@@ -8770,6 +8898,7 @@ def _resolution_boards_blocks(
     v9_cfg = None
     v10_out = None
     v11_out = None
+    v12_out = None
     if is_v11_family():
         from .score_v11 import CFUConfig, score_panel as _score_panel_v11
         _v11 = (eval_cfg or {})
@@ -8784,6 +8913,33 @@ def _resolution_boards_blocks(
         )
         v11_out = _score_panel_v11(panel, models, H, D, v11_cfg,
                                   design_models=models)
+    if is_v12_family():
+        from .score_v12 import V12Config, score_panel as _score_panel_v12
+        _v12 = (eval_cfg or {})
+        v12_cfg = V12Config(
+            alpha=float(SCORE_COMPOSITE_ALPHA),
+            beta_occ=float(_v12.get("score_v12_beta_occ", 0.7)),
+            lead_half_life_days=float(
+                _v12.get("score_v12_lead_half_life_days", 3.5)),
+            core_leads=int(_v12.get("score_v12_core_leads", 10)),
+            evidence_ref_events=float(
+                _v12.get("score_v12_evidence_ref_events", 60.0)),
+            bias_tol=float(_v12.get("score_v12_bias_tol", 1.5)),
+            bias_gamma=float(_v12.get("score_v12_bias_gamma", 1.2)),
+            amount_bias_tol=float(
+                _v12.get("score_v12_amount_bias_tol", 2.0)),
+            amount_bias_gamma=float(
+                _v12.get("score_v12_amount_bias_gamma", 1.0)),
+            bridge_min_blocks=int(
+                _v12.get("score_v12_bridge_min_blocks", 3)),
+            anchor_frac=float(_v12.get("score_v12_anchor_frac", 0.8)),
+            min_rank_blocks=int(_v12.get("score_v12_min_rank_blocks", 3)),
+            tier_min_diff=float(_v12.get("score_v12_tier_min_diff", 2.0)),
+            min_sample=int(min_sample),
+            bootstrap_runs=int(max(100, bootstrap_runs)),
+        )
+        v12_out = _score_panel_v12(panel, models, H, D, v12_cfg,
+                                   design_models=models)
     if is_v10_family():
         from .reference_v10 import default_spec, load_spec
         from .score_v10 import V10Config, score_panel as _score_panel_v10
@@ -9075,7 +9231,9 @@ def _resolution_boards_blocks(
                              for i, m in enumerate(models)},
             thr_hourly=thr_hourly, thr_daily=thr_daily,
             facts_cache=row_facts)
-        if v11_out is not None and name in v11_out["boards"]:
+        if v12_out is not None and name in v12_out["boards"]:
+            _overlay_v12_rows(rows_by_board[name], v12_out["boards"][name])
+        elif v11_out is not None and name in v11_out["boards"]:
             _overlay_v11_rows(rows_by_board[name], v11_out["boards"][name])
         elif v10_out is not None and name in v10_out["boards"]:
             _overlay_v10_rows(rows_by_board[name], v10_out["boards"][name])
@@ -9159,7 +9317,9 @@ def _resolution_boards_blocks(
             r["p_vs_top"] = b.get("p_vs_top") if rankable else None
             r["bootstrap_center_delta"] = (b.get("bootstrap_center_delta")
                                            if rankable else None)
-        if v11_out is not None and name in v11_out["boards"]:
+        if v12_out is not None and name in v12_out["boards"]:
+            _overlay_v12_rows(rows_by_board[name], v12_out["boards"][name])
+        elif v11_out is not None and name in v11_out["boards"]:
             _overlay_v11_rows(rows_by_board[name], v11_out["boards"][name])
         elif v10_out is not None and name in v10_out["boards"]:
             # v10 的 CI/冠军频率/显著性由它自己的分块 bootstrap 直接给出。
@@ -9230,7 +9390,7 @@ def _resolution_boards_blocks(
         champ_pct = all_rows[0].get("champion_pct")
         tier_rows = [all_rows[0]]
         if (is_v8_family() or is_v9_family() or is_v10_family()
-                or is_v11_family()):
+                or is_v11_family() or is_v12_family()):
             # 不再用边缘 CI 宽：绝对分的边缘区间含共享天气块的共同波动，
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
@@ -9254,10 +9414,10 @@ def _resolution_boards_blocks(
             "tier_models": [r["model"] for r in tier_rows],
             "note": ("领先幅度小于中位 CI 宽或权重扰动下夺冠率 <30% 时，"
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
-                     + (" v8/v9/v10/v11 的不可分辨集用配对差分检验判定，"
+                     + (" v8/v9/v10/v11/v12 的不可分辨集用配对差分检验判定，"
                         "不用边缘 CI 重叠。"
                         if (is_v8_family() or is_v9_family() or is_v10_family()
-                            or is_v11_family())
+                            or is_v11_family() or is_v12_family())
                         else "")),
         }
     return {
@@ -9268,6 +9428,8 @@ def _resolution_boards_blocks(
         "rank_diagnostics": rank_diag,
         "champion_view": champion_view,
         "point_scores": (
+            {name: v12_out["point_scores"][name] for name in _BOARD_ORDER}
+            if v12_out is not None else
             {name: v11_out["point_scores"][name] for name in _BOARD_ORDER}
             if v11_out is not None else
             {name: v10_out["point_scores"][name] for name in _BOARD_ORDER}
@@ -9279,6 +9441,7 @@ def _resolution_boards_blocks(
         "v9": v9_out,
         "v10": v10_out,
         "v11": v11_out,
+        "v12": v12_out,
     }
 
 

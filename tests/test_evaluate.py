@@ -24,6 +24,22 @@ GATE_OFF = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _legacy_v11_for_this_module(monkeypatch):
+    """本文件的合成用例锁的是 v5/v11 的机制（难度对齐、维度均值恒等式等）。
+
+    v12 的 AFS 是另一套构念（缺报=气候态、覆盖单列、桥接），这些恒等式
+    本来就不成立；v12 的测量机制由 `tests/test_skill_v12.py` 覆盖，
+    生产报告的端到端构建由 `python -m weather_eval report` 与报告页锁定。
+    这里显式把本模块的 build_report 缺省口径钉回 v11，避免“升级生产口径”
+    把历史机制测试一起改写。
+    """
+    import weather_eval.evaluate as ev  # noqa: F401  （保证模块已导入）
+    from weather_eval.config import DEFAULT_EVAL
+    monkeypatch.setitem(DEFAULT_EVAL, "score_scheme", "skill-v11")
+    yield
+
+
 def _precip_raw(metrics: dict) -> float | None:
     """换算语义单测的对照通道：P8"最小存活权重"门槛关闭（= 旧重归一口径）。
 
@@ -626,7 +642,6 @@ def test_overall_board_pools_all_leads_and_discloses_coverage(tmp_path, monkeypa
            # 本用例断言原始量表下的等权/两维齐备语义；第二层缩放单独用例锁定
            "score_composite_gain": 1.0, **GATE_OFF}
     data = build_report(["s1"], ["ecmwf_ifs", "short_range"], cfg, start, end, "2026-08")
-
     board = data["leaderboards"]["all"]
     # short_range 只覆盖逐小时前 23h：没有任何按天降水样本 -> 温度单维度，
     # "综合"未到位 -> 未达标（哪怕桶内满分）；ecmwf 两维度齐备 -> 达标第一
