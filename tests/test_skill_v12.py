@@ -270,6 +270,22 @@ def test_ci_contains_point_and_l_star_bounded():
     assert 0 <= row["l_star"] <= 4
 
 
+def test_full_horizon_includes_long_leads():
+    """1–16 天全时效进一个榜；长时效坏预报会拉低全时效分。"""
+    good = _cell(_temp(1.0, 3.0), _rain(20, 0, 0, 100), amount=(0.0, 1.0))
+    bad = _cell(_temp(4.0, 3.0), _rain(0, 0, 20, 100), amount=(2.0, 1.0))
+    long_good = {li: (good if li <= 10 else bad) for li in range(1, 13)}
+    short_only = {li: good for li in range(1, 11)}
+    p = _panel({"long": long_good, "short": short_only}, blocks=6)
+    out = score_panel(p, ["long", "short"], 12, 12, _cfg(),
+                      design_models=["long", "short"])
+    long_row = out["boards"]["all"]["long"]
+    short_row = out["boards"]["all"]["short"]
+    # 全时效：长时效坏预报会拉低 long 的全时效分；short 缺 11–12 天只降覆盖
+    assert long_row["score"] < short_row["score"]
+    assert long_row["coverage"] > short_row["coverage"]
+
+
 def test_tiers_are_monotone_and_max_four():
     cells = {f"m{i}": {1: _cell(_temp(float(i), 6.0),
                                 _rain(20, 0, 0, 100), amount=(0.0, 1.0))}
