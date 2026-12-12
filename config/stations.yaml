@@ -145,7 +145,12 @@ eval:
   # 50 = 打平气候态/朴素基线，100 = 完美，0 = 最差；缺报/短时效按 50 计入；
   # 晚接入用同台桥接校正难度；空块不进分母；降水加频率偏差护栏与证据权重。
   # AFS = 50 + C·(A_covered−50)，覆盖 C 单独披露，不再用缺报=0 把覆盖折进分数。
-  score_scheme: skill-v12
+  # skill-v13（2026-12 单榜实力分 Q，见 SCORING.md §18 / docs/skill-v13-first-principles.md）：
+  # 只发布一个榜；覆盖只进"实用下界"、不乘进实力；温度参照改用**源无关标量**
+  # 参照链（气候态/持续性），降水用逐阈值 Brier 技能；排序用 EB 收缩 + 对齐块
+  # bootstrap，并列按"分差 < 0.5 且配对差区间跨 0"判定。v12 及更早口径保留只读，
+  # 归档月报按各自 meta.score_scheme 回放。
+  score_scheme: skill-v13
   # 温度效用半衰尺度（°C）：2°C 误差 = 50% 效用。显式价值选择，不是拟合值。
   score_v11_sigma_temp_c: 2.0
   # lead 需求半衰期（天）：1–3d 权重高、15–16d 接近 0。
@@ -165,6 +170,21 @@ eval:
   score_v12_anchor_frac: 0.8
   score_v12_min_rank_blocks: 3
   score_v12_tier_min_diff: 2.0
+  # skill-v13（2026-12 单榜实力分 Q，见 SCORING.md §18 / score_v13.py）：
+  #   Q = 50 + 50·clip(ΣW·SS/ΣW)
+  #   · SS 是逐案例技能 1 − ℓ/ℓ_ref；ℓ_ref 取"气候态 / 持续性 / 气候概率"
+  #     参照链的**源无关标量**（逐 分量×lead 一个数），因此所有源用同一把尺子；
+  #   · 50 = 打平参照，100 = 完美，0 = 相对损失 ≥2 倍；
+  #   · 覆盖 Cov 只进"实用下界" q_lb（只减不增），不乘进实力；
+  #   · 排序用收缩后 Q，并列按"分差 < tie_min_gap 且配对差区间跨 0"判定。
+  # 改任一项 = 口径变更，需升版并重录 golden baseline。
+  score_v13_beta_occ: 0.70            # 降水维：晴雨判别 vs 雨量量级
+  score_v13_full_leads: 16
+  score_v13_lead_half_life_days: 3.5
+  score_v13_evidence_ref_events: 60.0
+  score_v13_ref_base_rate_prior: 30.0  # 气候概率 Beta 收缩的伪计数（保留字段）
+  score_v13_min_rank_blocks: 3
+  score_v13_tie_min_gap: 0.5           # 并列纪律的"最小可分差"（分）
   # skill-v9 证据门与降水内部权重（显式、冻结；改任一项 = 口径变更）
   score_v9_min_coverage: 0.10    # 两维覆盖率都达到该值才发布综合名次
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
