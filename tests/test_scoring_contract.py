@@ -49,24 +49,30 @@ def test_scoring_doc_states_current_alpha_and_reference_mode():
 
 
 def test_scoring_doc_states_current_production_scheme():
-    """生产口径必须是 skill-v12（AFS 同台实力分）；v11 及更早只作历史回放。"""
+    """生产口径必须是 skill-v13（单榜实力分 Q）；v12 及更早只作历史回放。"""
     text = SCORING.read_text(encoding="utf-8")
     cfg = load_config(None)
-    assert str(cfg.eval["score_scheme"]) == "skill-v12"
-    assert str(DEFAULT_EVAL["score_scheme"]) == "skill-v12"
-    assert "生产口径：`score_scheme=skill-v12`" in text
-    assert "AFS" in text and "A_covered" in text and "打平气候态" in text
+    assert str(cfg.eval["score_scheme"]) == "skill-v13"
+    assert str(DEFAULT_EVAL["score_scheme"]) == "skill-v13"
+    # 文档必须声明当期口径，并给出它自己的锚点语义
+    assert "skill-v13" in text
+    assert "打平免费参照" in text or "打平**参照链**" in text
+    assert "SS_i = 1 − clip" in text or "SS_i = 1 − ℓ_i / ℓ_ref,i" in text
     # 历史口径定义保留、但不是生产口径（文档顶部只能有一句生产声明）
+    assert "skill-v12" in text and "AFS" in text
     assert "skill-v11" in text and "CFU" in text
     assert "skill-v10" in text and "PQS" in text
     assert "skill-v9" in text and "proper" in text
     assert "生产口径：`score_scheme=skill-v11`" not in text
     assert "生产口径：`score_scheme=skill-v10`" not in text
     assert "生产口径：`score_scheme=skill-v9`" not in text
-    # 页面必须认识 v12：否则分数换了、说明仍是旧口径
+    # 页面必须认识 v13：否则分数换了、说明仍是旧口径
     template = (ROOT / "src" / "weather_eval" / "report" / "templates"
                 / "report.html.j2").read_text(encoding="utf-8")
-    assert "v12_family" in template
+    assert "v13_family" in template
+    # 内核必须存在且导出当期参数
+    from weather_eval.score_v13 import V13Config
+    assert V13Config().alpha == 0.5
 
 
 def test_deprecated_params_are_declared_not_active_knobs():

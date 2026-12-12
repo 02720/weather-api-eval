@@ -12,7 +12,7 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v12",      # 评分口径唯一生产缺省（2026-12 AFS 同台公平实力分）。
+    "score_scheme": "skill-v13",      # 评分口径唯一生产缺省（2026-12 单榜实力分 Q）。
                                        # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
                                        # 漏传 stations.yaml 就会静默跑出旧口径。
                                        # 归档月报按各自 meta.score_scheme 回放，
@@ -59,6 +59,16 @@ DEFAULT_EVAL = {
     "score_v12_min_rank_blocks": 3,
     # 阅读档位：每 2 分一档，保证档位随分数单调；显著性另见配对差。
     "score_v12_tier_min_diff": 2.0,
+    # ---- skill-v13（2026-12）单榜实力分 Q ----
+    # Q = 50 + 50·clip(ΣW·SS/ΣW)；50 = 打平参照链（气候态/持续性/气候概率），
+    # 100 = 完美，0 = 反向；覆盖只进"实用下界" q_lb，不乘进实力。
+    "score_v13_beta_occ": 0.70,
+    "score_v13_full_leads": 16,
+    "score_v13_lead_half_life_days": 3.5,
+    "score_v13_evidence_ref_events": 60.0,
+    "score_v13_ref_base_rate_prior": 30.0,
+    "score_v13_min_rank_blocks": 3,
+    "score_v13_tie_min_gap": 0.5,
     "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
                                        # 基础厚度；run_anchored 回放仍为起报前 W 天
     "score_ref_min_days": 5,          # 参照最少历史天数；不足 → 参照不可用，不出分
