@@ -17,3 +17,4 @@ reports/.baseline/
 .openchamber/
 # Trae IDE 的 HTML 分享产物（把 reports/*.html 打成 zip），不是项目产物
 .trae-html-share-packages/
+*.egg-info/
