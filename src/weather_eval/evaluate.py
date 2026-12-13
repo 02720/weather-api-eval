@@ -2369,11 +2369,24 @@ SCORE_FREQ_DAMP_TOL = 1.25
 SCORE_V5_DISPLAY_GAIN = 1.0
 SCORE_LEAD_WEIGHTS: tuple[tuple[int, int, float], ...] = (
     (1, 3, 1.0), (4, 7, 0.7), (8, 14, 0.4), (15, 16, 0.2))
-# skill-v5 参照模式：`fixed` = 固定日历气候态（同一（站, 有效时刻）对所有
-# 起报日与所有源用**同一个** M_ref，参照难度与 lead 无关）；`run_anchored`
-# = 起报日之前的 15 天线性外推（2026-11 的旧 v5 口径，保留作对照/回放）；
-# `target` = 目标日之前 15 天（v3/v4 归档回放）。
-SCORE_REF_MODE = "fixed"
+# 参照模式（`score_ref_mode`，由 `apply_score_ref_params` 从 config 装载）：
+#   `target`         目标日之前 W(=score_ref_window_days, 15) 天、同日历同时刻
+#                    均值；持续性 = **有效时刻前一天的同一时刻观测**。
+#                    ⇒ 参照与 lead 无关、与源无关、与起报日无关，是"一把尺子"。
+#   `fixed`          对称日历气候态 ±smooth 天（归档月报回放）。
+#   `fixed_trailing` 目标日之前 2×smooth 天的固定气候态（实时榜旧口径）。
+#   `issue_trailing` 起报时刻因果参照（只用 issue 之前 2×smooth 天）。
+#   `run_anchored`   起报日之前 15 天线性外推（2026-11 旧 v5 口径）。
+#
+# **默认必须是 `target`**（2026-12-13 口径修复）：
+# skill-v13 上线时 `is_v5_family()` 不含 v13，参照索引实际走的就是 `target`，
+# `docs/skill-v13-first-principles.md` §7 的全部验证（分半可复现性 0.919、
+# 与原始 MSE 秩相关 0.874）都在这把尺子下取得。默认值一旦改成 `fixed` /
+# `fixed_trailing`，温度参照的"持续性"支会从「有效时刻前一天」变成「起报日
+# 前最近一次观测」——长时效上后者随 lead 劣化（实测 median persist_rmse 由
+# 1.30 涨到 2.19），参照变弱、长时效分数被系统性抬高，属于**口径漂移**而非
+# 优化。改这个默认值 = 口径变更，必须升版并重录 golden。
+SCORE_REF_MODE = "target"
 SCORE_REF_SMOOTH_DAYS = 7       # 固定气候态的日历平滑半窗（±7 天，剔除目标日）
 # 桶内名次分的构造加固（发现 12/18）：
 #   * 同台家数 < 3 的桶不产生相对名次（2 家时 z≡±1，R 只可能取 {40,50,60}）；
@@ -2426,6 +2439,30 @@ def apply_score_scheme(scheme: str | None) -> None:
     if s not in SKILL_SCHEMES:
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
+
+
+def apply_score_ref_params(mode: str | None = None,
+                           smooth_days: int | None = None) -> None:
+    """装载参照模式（config eval.score_ref_mode / score_ref_smooth_days）。
+
+    为什么必须是一个**显式装载**的函数而不是一个硬编码常量：参照是分数的
+    刻度（`SS = 1 − ℓ/ℓ_ref`），换尺子会让所有分数平移而代码不报错——这正是
+    2026-12-13 那次"性能重构"里发生的事（常量被写死成 `fixed` 之后，配置里的
+    口径键被静默忽略）。把它做成"配置 → 模块状态"的唯一入口，并在块缓存的
+    指纹里带上 `score_ref_mode`，任何改动都会同时体现在数值与缓存失效上。
+
+    `mode=None` 表示"配置未声明"，此时保留模块默认值（`target`，即 skill-v13
+    被验证时的那把尺子），不会静默切换到别的口径。
+    """
+    global SCORE_REF_MODE, SCORE_REF_SMOOTH_DAYS
+    if mode is not None:
+        m = str(mode).strip().lower()
+        if m not in ("fixed", "fixed_trailing", "issue_trailing",
+                     "run_anchored", "target"):
+            raise ValueError(f"未知 score_ref_mode: {mode!r}")
+        SCORE_REF_MODE = m
+    if smooth_days is not None:
+        SCORE_REF_SMOOTH_DAYS = max(1, int(smooth_days))
 
 
 def apply_score_v9_params(min_coverage: float | None = None,
@@ -4129,9 +4166,11 @@ class _RefGrids:
     的那个 float，缺测位置是 NaN（原函数返回 None，调用方 `np.asarray(...,
     dtype=float)` 之后同样是 NaN，`_ref_stats` 只认 `np.isfinite`，两者等价）。
 
-    只支持 `fixed` / `fixed_trailing`（生产口径）：其余模式（run_anchored /
-    target / issue_trailing）的参照依赖 issue 日的线性外推，格子化收益远小于
-    风险，`build_grids` 直接返回 None，调用方回退逐记录路径。
+    只支持 `fixed` / `fixed_trailing` 两种**固定气候态**模式：它们的参照与持续
+    性都写在 `_fixed_hourly` / `_fixed_daily` 里。**生产口径 `target` 目前不走
+    这条快路径**（参照存在 `self.hourly[...]`，见 `_build_ref_grids` 的守卫），
+    调用方会回退到逐记录路径——正确性不受影响，只是每次全量重建多花几十秒。
+    `run_anchored` / `issue_trailing` 的参照依赖 issue 日的线性外推，同样回退。
     """
 
     __slots__ = ("day_lo", "day_hi", "ref_h", "persist_h", "ref_d", "persist_d",
@@ -4160,6 +4199,11 @@ def _build_ref_grids(ref_index: _ReferenceIndex, station_names: list[str],
 
     `station_names` 必须与 PairTable 的 `station_names_all` 同序——下游用
     `h_station_all` / `d_station_all` 直接做行下标。
+
+    守卫：只物化**固定气候态**（`fixed` / `fixed_trailing`）。生产口径
+    `target` 的参照原料在 `ref_index.hourly` / `daily`（键是完整 iso），
+    与这里的 `_fixed_hourly` 不是同一张表；硬套会静默给出另一把尺子，
+    所以宁可返回 None 走逐记录路径。要接 `target` 必须先补一条逐位对拍。
     """
     if ref_index.mode not in ("fixed", "fixed_trailing"):
         return None
@@ -4644,6 +4688,11 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                      DEFAULT_EVAL.get("score_v9_occ_weight")),
         eval_cfg.get("score_v9_amt_weight",
                      DEFAULT_EVAL.get("score_v9_amt_weight")))
+    # 参照模式：配置是唯一入口（见 `apply_score_ref_params` 的说明）。
+    apply_score_ref_params(
+        eval_cfg.get("score_ref_mode", DEFAULT_EVAL.get("score_ref_mode")),
+        eval_cfg.get("score_ref_smooth_days",
+                     DEFAULT_EVAL.get("score_ref_smooth_days")))
     require_complete = bool(eval_cfg.get("require_complete_snapshots", True))
     # 封存时点门槛（审查 P1-4）：默认开——"预报必须在实况之前封存"不该只是口号。
     # 关掉它可退回旧口径做对照，两份报告的差就是这一个开关的代价。
@@ -4654,9 +4703,11 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                                   DEFAULT_EVAL.get("score_ref_window_days", 15)))
     ref_min = int(eval_cfg.get("score_ref_min_days",
                                DEFAULT_EVAL.get("score_ref_min_days", 5)))
+    # 参照索引的尺子 = 装载进来的 `SCORE_REF_MODE`（**不是**写死的常量）：
+    # 2026-12-13 这里曾硬编码 "fixed_trailing"，让配置里的口径键彻底失效。
     ref_index = _build_reference_index(
         station_ids, obs_maps, window_days=ref_window, min_days=ref_min,
-        mode="fixed_trailing",
+        mode=(SCORE_REF_MODE if (SCORE_SCHEME in SKILL_SCHEMES) else "target"),
         daily_min_hours=int(daily_min_hours))
     excluded_incomplete = _count_incomplete(snapshots)
     collect_stats: dict = {}
@@ -5250,7 +5301,10 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_ref_min_days": int(ref_min),
             # 参照是共同标尺：模式与平滑窗必须可复核；固定气候态不再有
             # "跨站收缩先验"这个参与缓存却不参与计算的死参数（2026-11）。
-            "score_ref_mode": "fixed_trailing",
+            # 参照是共同标尺：模式与平滑窗必须可复核。这里**必须**回读
+            # `SCORE_REF_MODE`——曾经写死成 "fixed_trailing"，于是 meta 与
+            # 实际计算用的尺子不一致，报告在纸面上"自证"了一个假口径。
+            "score_ref_mode": str(SCORE_REF_MODE),
             "score_ref_smooth_days": int(SCORE_REF_SMOOTH_DAYS),
             "score_reliability_exit": float(SCORE_RELIABILITY_EXIT),
             # 日历天分桶的**真实 lead 小时**分布（P10/P50/P90）：同一天桶内部的
