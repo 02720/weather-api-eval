@@ -72,6 +72,16 @@ models:
                          # （15 天，首点=当前整点；2026-10-25 由 /index 滚动 24h 换入 /actual）+
                          # 逐日 16 天（spanDaysNew 15..0 为真预报，其余为历史日历/趋势填充必须排除）
                          # （--source zuimeitianqi；城市回显哨兵与口径假设见 forecast/zuimeitianqi.py）
+  # —— 墨迹天气（2026-12 新增独立源；官网内部接口，无需凭据，按站点经纬度寻址）——
+  - moji_v1              # wwwapi.moji.com/app-api/cms/official-website/{getCityWeatherAndIndex,
+                         # getCityData}；逐小时仅 25 点（首点=数据更新所在整点，约 24h）+
+                         # 逐日 16 条（首条是昨天，今天起 15 天）。
+                         # 只吃 hourly/daily 预报块，current 实况块绝不入库（hindsight）。
+                         # 天气请求只传 lat/lon、绝不带 cityId（实测 cityId 会压过坐标）；
+                         # getCityData 按坐标回显最近行政区，仅用于身份披露与吸附距离。
+                         # 温度全为整数摄氏度（quantized_temp，±0.5°C 量化误差）；
+                         # 逐小时/逐日 qpf 的累计窗口方向未标定，按 (t−1h,t] / 自然日假设。
+                         # （--source moji；无需额外站点配置，契约见 forecast/moji.py）
 
 stations:
   - id: wuzhou
