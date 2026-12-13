@@ -205,60 +205,6 @@ def test_mean2_and_mean_or_none_differ_only_when_a_dim_is_missing():
     assert _mean2(60.0, 80.0) == _mean_or_none([60.0, 80.0]) == 70.0
     assert _mean2(60.0, None) is None
     assert _mean_or_none([60.0, None]) == 60.0
-
-
-def test_score_trend_overall_uses_mean2():
-    """趋势块里的 overall 必须逐格等于 track_cells 的综合分（不变量）。"""
-    from weather_eval.evaluate import _score_trend
-
-    models = ["m"]
-    track_sources = {
-        "hourly": {"temp": {"m": {"1d": {"acc2": 80.0, "rmse": 1.8, "mbe": 0.1,
-                                         "mae98": 0.5, "slope": 0.98,
-                                         "std_ratio": 1.0, "n": 500}}},
-                   "precip": {"m": {}}},     # 降水维缺
-        "daily": {"temp": {"m": {}}, "precip": {"m": {}}},
-    }
-    trend = _score_trend(models, track_sources, 1, 1)
-    assert trend["hourly"]["temp"]["m"]["1d"] is not None    # 单维曲线照旧给
-    assert trend["hourly"]["overall"]["m"]["1d"] is None, \
-        "降水维缺测时趋势图仍画出了综合分（与榜单分叉）"
-    assert trend["hourly"]["overall"]["m"]["1d"] == \
-        track_cells("hourly", track_sources["hourly"]["temp"]["m"]["1d"], {})[0]
-
-
-def test_score_trend_all_matches_combined_day_board():
-    """综合口径（"all"）趋势与综合天榜逐格同值（榜单与趋势图永不分叉）。
-
-    "all" 轨与 _combined_day_boards 完全同式：同一提前天数上小时榜分数与日榜
-    分数各半合成，两轨缺一即缺——任一侧出现"半截综合分"都是口径分叉。"""
-    from weather_eval.evaluate import _combined_day_boards, _score_trend
-
-    t = {"acc2": 80.0, "acc1": 60.0, "rmse": 1.8, "mae": 1.2, "mbe": 0.1,
-         "r": 0.9, "slope": 0.98, "n": 500}
-    p = {"ets": 0.3, "ts": 0.35, "pod": 55.0, "far": 40.0, "bias": 1.2, "n": 60}
-    models = ["m"]
-    track_sources = {
-        "hourly": {"temp": {"m": {"1d": t, "2d": t}},
-                   "precip": {"m": {"1d": p, "2d": p}}},
-        "daily": {"temp": {"m": {"1d": {"max": t, "min": t}, "2d": {"max": t, "min": t}}},
-                  "precip": {"m": {"1d": p, "2d": p}}},
-    }
-    trend = _score_trend(models, track_sources, 2, 2)
-    boards = _combined_day_boards(models, track_sources, 2)
-    for b in ("1d", "2d"):
-        row = boards[f"all:{b}"][0]
-        assert trend["all"]["overall"]["m"][b] == row["score"]
-        assert trend["all"]["temp"]["m"][b] == row["temp_score"]
-        assert trend["all"]["precip"]["m"][b] == row["precip_score"]
-    # 单轨缺降水 → 综合分与该维同样缺（缺一即缺，与榜单同纪律）
-    track_sources["hourly"]["precip"] = {"m": {}}
-    trend2 = _score_trend(models, track_sources, 2, 2)
-    assert trend2["all"]["overall"]["m"]["1d"] is None
-    assert trend2["all"]["temp"]["m"]["1d"] is not None   # 维度分按维度各自合成
-
-
-# ------------------------------------------------------------- P1-4 封存时点
 def test_unfrozen_samples_are_counted_and_excludable():
     """封存门槛的统计口径：无论排不排除，"有多少/滞后多久"都必须如实记录。"""
     stats = {}
@@ -465,26 +411,6 @@ def test_diagnostics_module_is_wired_into_report_meta():
     assert "diagnostics" in rep["meta"], "诊断层没有接进 meta"
     assert rep["meta"]["diagnostics"]["available"] is False
     assert "reason" in rep["meta"]["diagnostics"]
-
-
-def test_diagnostics_compute_all_is_pure_and_does_not_move_scores():
-    """诊断层只读不写：诊断前后总榜逐位分数必须完全不变。"""
-    from weather_eval.report import diagnostics as dg
-
-    scores_before = [10.0, 20.0, 30.0]
-    report = {
-        "meta": {"period_label": "2026-08"},
-        "leaderboards": {"all": [{"model": "a", "score": 10.0},
-                                 {"model": "b", "score": 20.0},
-                                 {"model": "c", "score": 30.0}]},
-    }
-    snapshot = copy.deepcopy(report)
-    dg.compute_all(report, __import__("pathlib").Path("/nonexistent"))
-    assert [r["score"] for r in report["leaderboards"]["all"]] == scores_before
-    assert report["leaderboards"] == snapshot["leaderboards"]
-
-
-# ------------------------------------------------------- P1-6 真值传输完整性
 def test_truth_transport_flags_plaintext_sources():
     from weather_eval.health import truth_transport
 

@@ -200,19 +200,6 @@ def test_between_station_mbe_sd_requires_three_qualified_stations():
 
 
 # ------------------------------------------------------------ 评分表契约
-def test_new_dims_move_scores_in_the_right_direction():
-    """新维度在不在会改变分数，且方向正确；缺项（None）按剩余权重归一。"""
-    t = {"acc2": 80, "acc1": 55, "rmse": 2.0, "mae": 1.6, "r": 0.9,
-         "mbe": 0.5, "slope": 1.1}
-    assert temp_score(dict(t, mbe_bdisp=0.9)) < temp_score(dict(t, mbe_bdisp=0.1))
-    assert temp_score(dict(t, mbe_bdisp=None)) == temp_score(t)
-
-    p = {"ets": 0.2, "pod": 50.0, "far": 60.0, "bias": 1.5,
-         "amt_mae": 1.0, "amt_bias": 1.0}
-    assert precip_score(dict(p, grade_ets=0.4)) > precip_score(dict(p, grade_ets=0.0))
-    assert precip_score(dict(p, grade_ets=None)) == precip_score(p)
-
-
 def test_weights_still_sum_to_one_and_ets_leads():
     """权重和恒为 1；ETS 仍是降水维最大单项（族结构不改变"晴雨为主"的设计意图）。"""
     for parts in (TEMP_SCORE_PARTS, PRECIP_SCORE_PARTS):

@@ -24,41 +24,6 @@ DEFAULT_EVAL = {
     "score_v9_min_events": 30,
     # 降水维内部：晴雨/多阈值判别 与 雨量大小 的显式价值权重。
     "score_v9_occ_weight": 0.50,
-    # skill-v10：温度参照的冻结 CLIPER 尺度文件（缺失则退回 default_spec 并在
-    # meta.reference.source 标注 "default"，不会静默假装是拟合值）。
-    "score_v10_tau_file": "config/reference/skill-v10.json",
-    "score_v9_amt_weight": 0.50,
-    # ---- skill-v11（2026-12）CFU 单榜效用口径 ----
-    # 温度效用半衰尺度 σ_T（°C）：误差等于它时效用正好 50%。这是显式公共
-    # 价值选择，不是拟合参数；改它 = 口径变更。
-    "score_v11_sigma_temp_c": 2.0,
-    # lead 需求半衰期（天）：逐日指数权重，1d 权重 1、半衰期处 0.5。
-    "score_v11_lead_half_life_days": 3.5,
-    # 降水阈值进入主分所需的最小独立事件数（设计队列合计）。
-    "score_v11_min_events": 30,
-    # ---- skill-v12（2026-12）AFS 同台公平实力分 ----
-    # 50 = 打平气候态；100 = 完美；0 = 最差；缺报/短时效按 50 计入。
-    # 降水维内部：晴雨决策 vs 雨量量级 的价值权重。
-    "score_v12_beta_occ": 0.70,
-    # 全时效综合分：1..full_leads 进 AFS（受数据最大 lead 限制）。
-    "score_v12_full_leads": 16,
-    "score_v12_lead_half_life_days": 3.5,
-    # 阈值证据参考量：独立事件数达到它时权重为 1。
-    "score_v12_evidence_ref_events": 60.0,
-    # 降水频率偏差护栏：容忍带内不罚，带外二次折扣，只压不抬。
-    "score_v12_bias_tol": 1.5,
-    "score_v12_bias_gamma": 1.2,
-    # 雨量偏差护栏（更宽，因为雨量重尾）。
-    "score_v12_amount_bias_tol": 2.0,
-    "score_v12_amount_bias_gamma": 1.0,
-    # 同台桥接：源在某分量/lead 上至少覆盖这么多块才做桥接。
-    "score_v12_bridge_min_blocks": 3,
-    # 锚点面板：覆盖至少该比例非空块的源。
-    "score_v12_anchor_frac": 0.8,
-    # 进入正式名次所需的最少有效块数（约 3 周）。
-    "score_v12_min_rank_blocks": 3,
-    # 阅读档位：每 2 分一档，保证档位随分数单调；显著性另见配对差。
-    "score_v12_tier_min_diff": 2.0,
     # ---- skill-v13（2026-12）单榜实力分 Q ----
     # Q = 50 + 50·clip(ΣW·SS/ΣW)；50 = 打平参照链（气候态/持续性/气候概率），
     # 100 = 完美，0 = 反向；覆盖只进"实用下界" q_lb，不乘进实力。
@@ -69,17 +34,9 @@ DEFAULT_EVAL = {
     "score_v13_ref_base_rate_prior": 30.0,
     "score_v13_min_rank_blocks": 3,
     "score_v13_tie_min_gap": 0.5,
-    "score_ref_window_days": 15,      # skill-v5 气候参照：固定气候态平滑窗的
-                                       # 基础厚度；run_anchored 回放仍为起报前 W 天
-    "score_ref_min_days": 5,          # 参照最少历史天数；不足 → 参照不可用，不出分
-    # skill-v5 参照模式（2026-11 第一性原理复核）：
-    #   fixed         固定日历气候态（对称窗 ±smooth 天，用于归档月报）
-    #   fixed_trailing 固定日历气候态（目标日之前 2×smooth 天，生产实时榜）
-    #   run_anchored  起报日之前 15 天线性外推（2026-11 旧 v5，保留对照/回放）
-    #   target        目标日之前 15 天（v3/v4 归档回放）
-    "score_ref_mode": "fixed_trailing",
-    "score_ref_smooth_days": 7,       # 固定气候态的日历平滑半窗（±7 天，剔除目标日）
-    # skill-v5 下已退役、只留给归档回放的参数清单（单一事实源披露）。
+    "score_ref_window_days": 15,
+    "score_ref_min_days": 5,
+    "score_composite_alpha": 0.5,
     "deprecated_in_skill_v5": [
         "score_skill_k", "score_index_gain", "score_composite_gain",
         "score_penalty_lambda_temp", "score_penalty_lambda_precip",

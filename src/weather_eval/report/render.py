@@ -43,14 +43,8 @@ from jinja2 import Environment, FileSystemLoader
 from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         PRECIP_SKILL_PARTS, SKILL_SCHEMES, TEMP_SCORE_PARTS,
                         TEMP_SKILL_PARTS,
-                        apply_composite_gain, apply_score_index_gain,
-                        apply_score_skill_k, apply_score_scheme,
-                        apply_score_amt_floors, apply_score_penalty_lambdas,
-                        apply_score_composite_params,
-                        apply_score_slopes, daily_temp_score,
-                        display_dim_score, is_v5_family, is_v7_family,
-                        is_v8_family, is_v9_family, is_v10_family,
-                        is_v11_family, is_v12_family, is_v13_family,
+                        apply_score_scheme, daily_temp_score,
+                        display_dim_score, is_v9_family, is_v13_family,
                         score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
@@ -310,45 +304,9 @@ def _slim_report(report_data: dict) -> dict:
     # 携带了它（score_slopes / score_index_gain / score_composite_gain），
     # 缺字段时回到代码缺省。此前在独立进程里渲染月度结论摘要会因为全局尺还是
     # 默认值而触发 P2 复算不变量报错（发布分 74.2 vs 复算 63.1）。
-    scheme = str(meta.get("score_scheme") or "slope-v2")
+    scheme = str(meta.get("score_scheme") or "skill-v13")
     apply_score_scheme(scheme)
-    # 这里若漏掉某个 vN，归档页重渲染会用代码缺省的 τ/σ/lead 权重去复算一份
-    # 按 v5 尺度发布的日温度分，P2 发布不变量随即误炸。
-    # 口径家族判定**必须与 evaluate.is_v5_family 同源**：这里漏掉 v6 会让归档页
-    # 重渲染用代码缺省的 τ/σ/lead 权重去复算一份按 v6 尺度发布的分数，P2 发布
-    # 不变量随即误炸（旧 bug 类别见下方注释）。
-    _SKILL_SCHEMES_HERE = ("skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                           "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-                           "skill-v11")
-    if scheme in _SKILL_SCHEMES_HERE:
-        apply_score_skill_k(meta.get("score_skill_k"))
-        if scheme in ("skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                      "skill-v8", "skill-v9", "skill-v10", "skill-v11"):
-            _floors = meta.get("score_amt_floors") or {}
-            apply_score_amt_floors(_floors.get("hourly_mm"),
-                                  _floors.get("daily_mm"))
-            _pen = meta.get("score_skill_penalties") or {}
-            apply_score_penalty_lambdas(
-                (_pen.get("temp") or {}).get("lambda"),
-                (_pen.get("precip") or {}).get("lambda"))
-        if scheme in ("skill-v5", "skill-v6", "skill-v7", "skill-v8",
-                      "skill-v9", "skill-v10", "skill-v11"):
-            _c = meta.get("score_composite") or {}
-            _rk = _c.get("rank") or {}
-            _lw = {
-                f"{w.get('from_day')}-{w.get('to_day')}": w.get("weight")
-                for w in (_rk.get("lead_weights") or [])}
-            apply_score_composite_params(
-                _c.get("alpha"), _rk.get("sd_temp"), _rk.get("sd_precip"),
-                _rk.get("scale"), _c.get("skill_tau"),
-                _c.get("display_gain"), _lw)
-    else:
-        apply_score_slopes(meta.get("score_slopes"))
-        apply_score_index_gain(meta.get("score_index_gain"),
-                               meta.get("score_index_center"))
-        apply_composite_gain(meta.get("score_composite_gain"),
-                             meta.get("score_index_center"))
-
+    # 两套保留口径的展示层回放只依赖报告 meta；不再加载已删除的历史调参。
     board = []
     for i, row in enumerate(lbs.get("all") or [], 1):
         board.append({
@@ -378,8 +336,7 @@ def _slim_report(report_data: dict) -> dict:
             "tbs": row.get("temp_basis"),
             "tes": _fin(row.get("temp_evidence_share"), 4),
             "cb": row.get("composite_basis"),
-            # skill-v10：梯队 / 责任分 / 覆盖 / 可信提前量 / 差距账单。
-            # 不参与前端排序，只供 PQS 专属披露区复算，缺字段时页面显示 —。
+            # 覆盖 / 梯队 / 差距等披露列：不参与前端排序。
             "tier": row.get("tier"), "ls": row.get("l_star"),
             "cov": _fin(row.get("coverage"), 4),
             "full": _fin(row.get("score_full")),
@@ -387,7 +344,6 @@ def _slim_report(report_data: dict) -> dict:
             "dtb": _fin(row.get("d_temp_bias")),
             "dts": _fin(row.get("d_temp_spread")),
             "dp": _fin(row.get("d_precip")),
-            # skill-v11：CFU 的覆盖/条件效用分解（100−CFU 可精确加回）
             "uc": _fin(row.get("u_cond"), 4),
             "uct": _fin(row.get("u_cond_temp"), 4),
             "ucp": _fin(row.get("u_cond_precip"), 4),
@@ -613,11 +569,6 @@ def _slim_report(report_data: dict) -> dict:
         "rain_no_skill_buckets": meta.get("rain_no_skill_buckets"),
         # A7：R 的可审计披露（与 meta 同源，前端可逐项展示）
         "score_composite": meta.get("score_composite"),
-        "score_v11": ({k: (meta.get("score_v11") or {}).get(k)
-                       for k in ("alpha", "sigma_temp_c", "lead_half_life_days",
-                                 "track_weights", "temp_target_weights",
-                                 "min_events")}
-                      if meta.get("score_v11") else None),
         "score_skill_parts": meta.get("score_skill_parts"),
         "score_skill_anchors": meta.get("score_skill_anchors"),
         "score_skill_penalties": meta.get("score_skill_penalties"),
@@ -1007,37 +958,18 @@ def render_report_html(report_data: dict, title: str | None = None,
             break
 
     _scheme = str((report_data.get("meta") or {}).get("score_scheme")
-                  or "slope-v2")
+                  or "skill-v13")
     # skill-v6 也是技能量表口径：漏掉它会让页面回落到 slope-v2 的旧权重表，
     # 于是"评分构成"表与生产权重逐项不符（single-source-of-truth 破功）。
-    _skill_scheme = _scheme in ("skill-v3", "skill-v4", "skill-v5",
-                                "skill-v6", "skill-v7", "skill-v8",
-                                "skill-v9", "skill-v10", "skill-v11")
-    # "名次分 R / 技能分 S 是两个构念"是 v5 家族语义：模板里凡是解释这套语义的
-    # 门控一律引用这里的家族判定，不得各自写死口径名（§11.8 事故类别——
-    # 写死 'skill-v5' 曾让 v6 页面静默失去全部 R/S 解释，读者拿榜面的 R 去对
-    # §02 走势图的 S，自然"对不上"）。取本报告自己的 meta 而非进程全局尺：
-    # 归档月报重渲染时全局尺可能属于另一份报告。
-    _v5_family = is_v5_family(_scheme)
-    _v7_family = is_v7_family(_scheme)
-    _v8_family = is_v8_family(_scheme)
+    _skill_scheme = _scheme in SKILL_SCHEMES
     _v9_family = is_v9_family(_scheme)
-    _v10_family = is_v10_family(_scheme)
-    _v11_family = is_v11_family(_scheme)
-    _v12_family = is_v12_family(_scheme)
     _v13_family = is_v13_family(_scheme)
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
                      else PRECIP_SCORE_PARTS)
     return tpl.render(
         report=report_data,
-        v5_family=_v5_family,
-        v7_family=_v7_family,
-        v8_family=_v8_family,
         v9_family=_v9_family,
-        v10_family=_v10_family,
-        v11_family=_v11_family,
-        v12_family=_v12_family,
         v13_family=_v13_family,
         diag=diag,
         anchors=anchors,
