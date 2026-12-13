@@ -2335,8 +2335,19 @@ PRECIP_SCALE_NORM: dict[str, dict[str, float]] = {
 SCORE_SCHEME = "skill-v13"
 SCORE_SKILL_K = 1.535
 SCORE_SKILL_CENTER = 50.0
-#: 仅有两套仍在维护的评分口径；50=无技巧 / 100=完美。
-SKILL_SCHEMES = ("skill-v9", "skill-v13")
+#: 可以**选择**的评分口径（`apply_score_scheme` 的白名单，含历史回放名）。
+KNOWN_SCHEMES = ("skill-v9", "skill-v13")
+#: **"指标加权"血统**的判定：凡"软压缩 / 13 项换算 / 降水族内归一 / α 合成 /
+#: 展示增益 / 桶内名次分 R"这些单格机制，都只属于 v5…v12 这条血统。
+#: skill-v13 不在其中——它的 Q 由 `score_v13` 直接从 proper 损失聚合，
+#: 单格那一层是"原始指标 → 损失"，不经过这 13 项换算。
+#:
+#: 这条边界**必须保留**（2026-12-13 事故）：把这集合写成
+#: `("skill-v9", "skill-v13")` 会让 v13 误入 v5 分支，一次改动同时翻转
+#: 40 余处机制判定——分级时效榜的合成从 13 项加权变成 8 项、
+#: `temp_score` 换掉软压缩、展示映射换掉 index_gain。总榜 Q 不受影响，
+#: 所以它是最难被数值对拍发现的那类漂移：**只有页面与分榜会变**。
+SKILL_SCHEMES = ("skill-v9",)
 
 
 def is_v13_family(scheme: str | None = None) -> bool:
@@ -2500,7 +2511,7 @@ def apply_score_scheme(scheme: str | None) -> None:
     """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v13`。"""
     global SCORE_SCHEME
     s = str(scheme or "skill-v13").strip().lower()
-    if s not in SKILL_SCHEMES:
+    if s not in KNOWN_SCHEMES:   # 白名单 ≠ 机制血统，见 `SKILL_SCHEMES`
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
 
@@ -5312,8 +5323,14 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     score_trend = _score_trend(models, track_sources,
                                hourly_lead_days, daily_max_offset,
                                daily_track_weight=daily_track_weight)
-    if v13_out is not None:
-        score_trend = v13_out["trend"]
+    # `score_v13` 目前只发布**一个**榜，`trend` 是结构完整的空壳
+    # （`{hourly/daily/all: {overall:{}, temp:{}, precip:{}}}`）。判"有没有内容"
+    # 必须看**内层**：只看外层会不会空，会让 §02 得分衰减图整块变成空白画布，
+    # 而 `all` 名字看起来还在。没有内容就保留 `_score_trend` 的分时效合成曲线
+    # （与「综合 · 提前 N 天」分榜同源），不让一个占位符顶掉真数据。
+    _v13_trend = (v13_out or {}).get("trend") or {}
+    if any((_v13_trend.get(_t) or {}).get("overall") for _t in _v13_trend):
+        score_trend = _v13_trend
     elif v9_out:
         score_trend = v9_out["trend"]
 
@@ -6565,7 +6582,15 @@ def _track_lead_boards(models, track: str, src: dict, days: int) -> dict[str, li
         # skill-v5：同一桶内的分数先做桶内标准化（R），名次由 R 决定；
         # 绝对技能分 S 仍以 temp_skill/precip_skill 随行发布，供 §02 对照。
         # skill-v8：直接给出绝对综合分 C（50=气候参照），同台家数不再是前提。
-        rank_map = _bucket_absolute_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
+        #
+        # `_bucket_absolute_rows` 是 **skill-v8 专属**的桶内合成：它会把温度/降水
+        # 列在桶内再归一化一次，于是发布出来的 `temp_score` 不再等于该行的逐源指标
+        # 复算值（实测 msn_v1 daily:1d 发布 76.06 vs 复算 79.87），也让台账式的
+        # "分半指标复算发布分"契约当场失效。v9 与 v13 在历史上都走 `else` 分支
+        # 直接 `_composite_score(ts, ps)`、`tc=ts`；2026-12-13 的清理把 `is_v8_family()`
+        # 折叠成"恒真"，等于把 v8 机制悄悄套到了 v13 的分时效榜上。
+        # 现存两套口径都不是 v8 家族 ⇒ 这里恒为 None（分支保留给归档回放）。
+        rank_map = None
         rows = []
         for m, t, p, ts, ps in cells:
             if rank_map is not None:
@@ -6661,8 +6686,9 @@ def _combined_day_boards(models, track_sources, days: int,
             p_row["n"] = (p_d.get("n") or 0)
             cells.append((m, t_row, p_row, t_s, p_s,
                           _track_mean(comp_h, comp_d, daily_track_weight)))
-        rank_map = _bucket_absolute_rows([(m, t_s, p_s)
-                                          for m, _tr, _pr, t_s, p_s, _c in cells])
+        # 同 `_track_lead_boards`：`_bucket_absolute_rows` 属 skill-v8 专属机制，
+        # v9/v13 历史上都直接发 `comp`（两轨合成综合分）与逐维 `t_s`/`p_s`。
+        rank_map = None
         rows = []
         for m, t_row, p_row, t_s, p_s, comp in cells:
             if rank_map is not None:
