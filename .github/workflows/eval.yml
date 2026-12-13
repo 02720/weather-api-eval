@@ -238,6 +238,23 @@ jobs:
           TZ: Asia/Shanghai
         run: python -m weather_eval fetch-forecast --source zuimeitianqi
 
+      - name: 抓取墨迹天气预报（官网内部接口，无需凭据）
+        # 抓取 wwwapi.moji.com/app-api/cms/official-website/{getCityWeatherAndIndex,
+        # getCityData}（Nuxt 配置 + JS 分块逆向，契约与口径见 forecast/moji.py
+        # docstring，2026-12-13 线上实测留档）。按站点经纬度寻址：天气请求只带
+        # lat/lon，**绝不带 cityId**（实测 cityId 会压过坐标，cityId=2 + 梧州坐标
+        # 返回北京）；getCityData 按坐标回显最近行政区，仅作披露、失败不阻断。
+        # 单模型、每站 2 次请求，4 站 8 次/轮。逐小时仅 25 点（约 24h），逐日 16 条
+        # （首条是昨天，今天起 15 天）。四个易踩点：①current 是实况/分析块，绝不能
+        # 当预报入库（hindsight）；②首点=数据更新所在整点、可能早于抓取整点，
+        # 锚点取 max(轴首点, floor(update_time))；③update_time 不早于有效时刻的未来点
+        # 必须按"事后修订"丢弃；④逐日首条是昨天，必须按起报日过滤。失败只影响
+        # 该源，不阻断主流程。
+        continue-on-error: true
+        env:
+          TZ: Asia/Shanghai
+        run: python -m weather_eval fetch-forecast --source moji
+
       - name: 抓取观测 + 预报快照 + 更新主报告（本月累计，覆盖写 index.html）
         # 观测走多源编排（obs/chain.py）：主源 eia-data 可用时不惊动备用源；
         # 主源失败，或抓通了但数据陈旧/窗口截断时，自动降级到中国气象数据网

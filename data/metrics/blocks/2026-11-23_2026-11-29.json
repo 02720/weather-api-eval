@@ -1,6 +1,6 @@
 {
   "schema": 7,
-  "fingerprint": "69f253b5741ab9ae",
+  "fingerprint": "77e37d7b6f79d93e",
   "block": {
     "start": "2026-11-23",
     "end": "2026-11-29",
@@ -39,7 +39,8 @@
     "cma_gfs_ew4all",
     "cma_public_v1",
     "cma_gowfs_v1",
-    "zmtq_v1"
+    "zmtq_v1",
+    "moji_v1"
   ],
   "n_hourly": {
     "ecmwf_ifs": 9960,
@@ -74,7 +75,8 @@
     "cma_gfs_ew4all": 3580,
     "cma_public_v1": 5568,
     "cma_gowfs_v1": 9492,
-    "zmtq_v1": 19188
+    "zmtq_v1": 19188,
+    "moji_v1": 0
   },
   "n_daily": {
     "ecmwf_ifs": 415,
@@ -109,7 +111,8 @@
     "cma_gfs_ew4all": 172,
     "cma_public_v1": 252,
     "cma_gowfs_v1": 768,
-    "zmtq_v1": 828
+    "zmtq_v1": 828,
+    "moji_v1": 0
   },
   "days_h": {
     "ecmwf_ifs": 7,
@@ -144,7 +147,8 @@
     "cma_gfs_ew4all": 7,
     "cma_public_v1": 7,
     "cma_gowfs_v1": 7,
-    "zmtq_v1": 7
+    "zmtq_v1": 7,
+    "moji_v1": 0
   },
   "days_d": {
     "ecmwf_ifs": 7,
@@ -179,7 +183,8 @@
     "cma_gfs_ew4all": 6,
     "cma_public_v1": 7,
     "cma_gowfs_v1": 7,
-    "zmtq_v1": 7
+    "zmtq_v1": 7,
+    "moji_v1": 0
   },
   "rain_events_h": {
     "ecmwf_ifs": 18,
@@ -214,7 +219,8 @@
     "cma_gfs_ew4all": 18,
     "cma_public_v1": 18,
     "cma_gowfs_v1": 18,
-    "zmtq_v1": 18
+    "zmtq_v1": 18,
+    "moji_v1": 0
   },
   "rain_days_d": {
     "ecmwf_ifs": 8,
@@ -249,7 +255,8 @@
     "cma_gfs_ew4all": 7,
     "cma_public_v1": 8,
     "cma_gowfs_v1": 8,
-    "zmtq_v1": 8
+    "zmtq_v1": 8,
+    "moji_v1": 0
   },
   "obs_digest": "47672b561a6579ba",
   "hourly": {
