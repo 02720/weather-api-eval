@@ -122,8 +122,8 @@ class V13Config:
         return np.asarray(v, dtype=float)
 
     def lead_weights(self, leads: int) -> np.ndarray:
-        l = np.arange(1, int(leads) + 1, dtype=float)
-        w = np.power(0.5, (l - 1.0) / max(float(self.lead_half_life_days), 1e-9))
+        lead_idx = np.arange(1, int(leads) + 1, dtype=float)
+        w = np.power(0.5, (lead_idx - 1.0) / max(float(self.lead_half_life_days), 1e-9))
         return w / w.sum() if w.sum() > 0 else w
 
     def track_weights(self) -> tuple[float, float]:
@@ -412,10 +412,8 @@ def _precip_skill(cell: dict[str, np.ndarray], cfg: V13Config, track: str
     impact = cfg.threshold_impact(track)
     counts = cell["counts"]
     ok_t = cell["ok_t"]
-    n_t = counts.sum(axis=-1)
     # 观测事件数（与源无关）：每个格取设计队列中位的观测事件率 ⇒ 事件数
     ev = counts[..., 0] + counts[..., 2]
-    ev_rate = np.divide(ev, n_t, out=np.full_like(ev, np.nan), where=n_t > 0)
     # `h + mi` 只由观测与阈值决定，逐格对**所有源**相同；取最大值以对
     # "整体误判的源（h+mi=0）"免疫，避免把证据量算成 0。
     import warnings as _w
@@ -708,7 +706,6 @@ def score_panel(panel: dict, models: list[str], hourly_leads: int,
         return sd if sd > 1e-9 else 1.0
 
     sd_t, sd_p = _pooled_sd(list(TEMP_TARGETS)), _pooled_sd(list(PRECIP_TRACKS))
-    sd_t_pooled, sd_p_pooled = sd_t, sd_p
     a = float(np.clip(cfg.alpha, 0.0, 1.0))
     # 两维合成：直接在**技能**上按 α 加权（缺一维时按可用维归一）。
     # 不再先做 z 标准化：标准化会把"0 = 打平参照"这个锚点搬走（实测完美

@@ -13,10 +13,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from weather_eval import storage
 from weather_eval.config import DEFAULT_EVAL, load_config
-from weather_eval.evaluate import (_rain_evidence_by_model, _rain_evidence_note,
-                                   build_report)
+from weather_eval.evaluate import (_rain_evidence_by_model, _rain_evidence_note)
 from weather_eval.timeutil import iso
 
 

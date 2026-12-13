@@ -1,4 +1,3 @@
-import math
 from datetime import datetime, timedelta
 
 import pytest
@@ -6,9 +5,7 @@ import pytest
 from weather_eval import storage
 from weather_eval.evaluate import (
     build_report, collect, temp_metrics, precip_metrics,
-    temp_score, precip_score, overall_score, daily_temp_score, _mean_or_none,
-    _combined_day_boards, _track_mean, display_composite_score,
-    display_dim_score, track_cells, PRECIP_SCORE_PARTS, _weighted_score,
+    PRECIP_SCORE_PARTS, _weighted_score,
 )
 from weather_eval.timeutil import iso
 

@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import copy
 
-import numpy as np
 import pytest
 
 from weather_eval.score_v13 import V13Config, score_panel
@@ -211,10 +210,6 @@ def test_error_monotone_in_temperature():
     out = _run({"m": cells}, leads=6)
     row = out["boards"]["all"]["m"]
     assert row["temp_score"] is not None
-    prev = None
-    for k in range(6):
-        c = cells[str(k)]
-        _ = k
     # 构造单调序列：逐 lead 的 RMSE 越大，temp_score 越低
     scores = []
     for rmse in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):

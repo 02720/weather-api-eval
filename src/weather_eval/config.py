@@ -44,7 +44,6 @@ DEFAULT_EVAL = {
     # 长时效持续性参照由 1.30 劣化到 2.19，分数整体上抬 5~10 分。
     "score_ref_mode": "target",
     "score_ref_smooth_days": 7,
-    "score_composite_alpha": 0.5,
     "deprecated_in_skill_v5": [
         "score_skill_k", "score_index_gain", "score_composite_gain",
         "score_penalty_lambda_temp", "score_penalty_lambda_precip",

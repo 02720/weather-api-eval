@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 from weather_eval import storage
 from weather_eval.evaluate import build_report
-from weather_eval.report.render import render_report_html, write_live_report, write_monthly_report
+from weather_eval.report.render import render_report_html, write_monthly_report
 from weather_eval.timeutil import iso
 
 
