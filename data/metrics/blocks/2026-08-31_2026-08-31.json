@@ -1,6 +1,6 @@
 {
   "schema": 7,
-  "fingerprint": "cc502eebd7b48310",
+  "fingerprint": "0f8e60d9d61b1d4f",
   "block": {
     "start": "2026-08-31",
     "end": "2026-08-31",
@@ -269,7 +269,7 @@
           "r_anom": 0.37175695007772885,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -277,11 +277,11 @@
             "acc2_ref": 61.458333333333336,
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
-            "persist_n": 8,
-            "persist_rmse": 1.6822603841260726,
-            "persist_mae": 1.6500000000000004,
-            "persist_acc1": 0.0,
-            "persist_acc2": 87.5,
+            "persist_n": 96,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.37175695007772885
           }
         },
@@ -366,7 +366,7 @@
           "r_anom": -0.022780514889757884,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -375,10 +375,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": -0.022780514889757884
           }
         },
@@ -463,7 +463,7 @@
           "r_anom": 0.4225224383919897,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -472,10 +472,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4225224383919897
           }
         },
@@ -560,7 +560,7 @@
           "r_anom": 0.4865804889784292,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -569,10 +569,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4865804889784292
           }
         },
@@ -657,7 +657,7 @@
           "r_anom": 0.5369116270277273,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -666,10 +666,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5369116270277273
           }
         },
@@ -756,7 +756,7 @@
           "r_anom": 0.43060837266992813,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -764,11 +764,11 @@
             "acc2_ref": 61.458333333333336,
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
-            "persist_n": 8,
-            "persist_rmse": 1.6822603841260726,
-            "persist_mae": 1.6500000000000004,
-            "persist_acc1": 0.0,
-            "persist_acc2": 87.5,
+            "persist_n": 96,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.43060837266992813
           }
         },
@@ -853,7 +853,7 @@
           "r_anom": 0.18231590882429757,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -862,10 +862,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.18231590882429757
           }
         },
@@ -950,7 +950,7 @@
           "r_anom": 0.3625625988500478,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -959,10 +959,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3625625988500478
           }
         },
@@ -1047,7 +1047,7 @@
           "r_anom": 0.17613986020497632,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1056,10 +1056,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.17613986020497632
           }
         },
@@ -1144,7 +1144,7 @@
           "r_anom": 0.45143991788172155,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1153,10 +1153,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.45143991788172155
           }
         },
@@ -1243,7 +1243,7 @@
           "r_anom": 0.35302832067334033,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1251,11 +1251,11 @@
             "acc2_ref": 61.458333333333336,
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
-            "persist_n": 8,
-            "persist_rmse": 1.6822603841260726,
-            "persist_mae": 1.6500000000000004,
-            "persist_acc1": 0.0,
-            "persist_acc2": 87.5,
+            "persist_n": 96,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.35302832067334033
           }
         },
@@ -1340,7 +1340,7 @@
           "r_anom": 0.08551120256310778,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1349,10 +1349,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.08551120256310778
           }
         },
@@ -1437,7 +1437,7 @@
           "r_anom": 0.27915640259446606,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1446,10 +1446,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.27915640259446606
           }
         },
@@ -1534,7 +1534,7 @@
           "r_anom": 0.2312411081455559,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1543,10 +1543,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.2312411081455559
           }
         },
@@ -1631,7 +1631,7 @@
           "r_anom": 0.4919451475889119,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1640,10 +1640,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4919451475889119
           }
         },
@@ -1730,7 +1730,7 @@
           "r_anom": 0.23423039735960932,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1739,10 +1739,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.23423039735960932
           }
         },
@@ -1827,7 +1827,7 @@
           "r_anom": 0.4225224383919897,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1836,10 +1836,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4225224383919897
           }
         },
@@ -1924,7 +1924,7 @@
           "r_anom": 0.4865804889784292,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -1933,10 +1933,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4865804889784292
           }
         },
@@ -2021,7 +2021,7 @@
           "r_anom": 0.5369116270277273,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2030,10 +2030,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5369116270277273
           }
         },
@@ -2120,7 +2120,7 @@
           "r_anom": 0.30086776808494237,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2129,10 +2129,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.30086776808494237
           }
         },
@@ -2217,7 +2217,7 @@
           "r_anom": 0.3011473523766469,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2226,10 +2226,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3011473523766469
           }
         },
@@ -2314,7 +2314,7 @@
           "r_anom": 0.4931761375339418,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2323,10 +2323,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4931761375339418
           }
         },
@@ -2411,7 +2411,7 @@
           "r_anom": 0.45711527779725436,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2420,10 +2420,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.45711527779725436
           }
         },
@@ -2510,7 +2510,7 @@
           "r_anom": 0.5667786435574912,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2519,10 +2519,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5667786435574912
           }
         },
@@ -2607,7 +2607,7 @@
           "r_anom": 0.5710903255907739,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2616,10 +2616,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5710903255907739
           }
         },
@@ -2704,7 +2704,7 @@
           "r_anom": 0.6109120556393756,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2713,10 +2713,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6109120556393756
           }
         },
@@ -2801,7 +2801,7 @@
           "r_anom": 0.5852072114471166,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2810,10 +2810,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5852072114471166
           }
         },
@@ -2900,7 +2900,7 @@
           "r_anom": 0.5487140401021752,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -2909,10 +2909,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5487140401021752
           }
         },
@@ -2997,7 +2997,7 @@
           "r_anom": 0.6326638662287074,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3006,10 +3006,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6326638662287074
           }
         },
@@ -3094,7 +3094,7 @@
           "r_anom": 0.7065687618628655,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3103,10 +3103,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.7065687618628655
           }
         },
@@ -3191,7 +3191,7 @@
           "r_anom": 0.6911643894255526,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3200,10 +3200,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6911643894255526
           }
         },
@@ -3290,7 +3290,7 @@
           "r_anom": 0.15724301133691543,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3299,10 +3299,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.15724301133691543
           }
         },
@@ -3387,7 +3387,7 @@
           "r_anom": 0.5869552088987149,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3396,10 +3396,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5869552088987149
           }
         },
@@ -3484,7 +3484,7 @@
           "r_anom": 0.5367304555186602,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3493,10 +3493,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5367304555186602
           }
         },
@@ -3581,7 +3581,7 @@
           "r_anom": 0.6183473047162896,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3590,10 +3590,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6183473047162896
           }
         },
@@ -3680,7 +3680,7 @@
           "r_anom": 0.36020538163084115,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3689,10 +3689,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.36020538163084115
           }
         },
@@ -3777,7 +3777,7 @@
           "r_anom": 0.4627542043974433,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3786,10 +3786,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4627542043974433
           }
         },
@@ -3874,7 +3874,7 @@
           "r_anom": 0.4904474051665195,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3883,10 +3883,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4904474051665195
           }
         },
@@ -3971,7 +3971,7 @@
           "r_anom": 0.5495654986555503,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -3980,10 +3980,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5495654986555503
           }
         },
@@ -4070,7 +4070,7 @@
           "r_anom": 0.6965699460642595,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4079,10 +4079,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6965699460642595
           }
         },
@@ -4167,7 +4167,7 @@
           "r_anom": 0.6394506079505371,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4176,10 +4176,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6394506079505371
           }
         },
@@ -4264,7 +4264,7 @@
           "r_anom": 0.7124348846353339,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4273,10 +4273,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.7124348846353339
           }
         },
@@ -4361,7 +4361,7 @@
           "r_anom": 0.6943166276766032,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4370,10 +4370,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6943166276766032
           }
         },
@@ -4460,7 +4460,7 @@
           "r_anom": 0.5036449804096695,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4469,10 +4469,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5036449804096695
           }
         },
@@ -4557,7 +4557,7 @@
           "r_anom": 0.5316474183181956,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4566,10 +4566,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5316474183181956
           }
         },
@@ -4654,7 +4654,7 @@
           "r_anom": 0.5570817801886636,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4663,10 +4663,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5570817801886636
           }
         },
@@ -4751,7 +4751,7 @@
           "r_anom": 0.5644612762804597,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4760,10 +4760,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5644612762804597
           }
         },
@@ -4850,7 +4850,7 @@
           "r_anom": 0.5385293536062334,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4859,10 +4859,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5385293536062334
           }
         },
@@ -4947,7 +4947,7 @@
           "r_anom": 0.5528040047828534,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -4956,10 +4956,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5528040047828534
           }
         },
@@ -5044,7 +5044,7 @@
           "r_anom": 0.5462100792564939,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5053,10 +5053,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5462100792564939
           }
         },
@@ -5141,7 +5141,7 @@
           "r_anom": 0.5855426497716546,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5150,10 +5150,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5855426497716546
           }
         },
@@ -5240,7 +5240,7 @@
           "r_anom": 0.5222777302090456,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 480,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5249,10 +5249,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 480,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5222777302090456
           }
         },
@@ -5337,7 +5337,7 @@
           "r_anom": 0.4314499027132565,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5346,10 +5346,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4314499027132565
           }
         },
@@ -5434,7 +5434,7 @@
           "r_anom": 0.4023522595101208,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 576,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -5443,10 +5443,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 576,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.4364583333333325,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4023522595101208
           }
         },
@@ -5531,7 +5531,7 @@
           "r_anom": 0.559591310418641,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5540,10 +5540,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.805208333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.559591310418641
           }
         },
@@ -5630,7 +5630,7 @@
           "r_anom": 0.34371783720868726,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5639,10 +5639,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333336,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.34371783720868726
           }
         },
@@ -5727,7 +5727,7 @@
           "r_anom": 0.08985627356826817,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5736,10 +5736,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.08985627356826817
           }
         },
@@ -5824,7 +5824,7 @@
           "r_anom": 0.24432646744810702,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 576,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -5833,10 +5833,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 576,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.4364583333333325,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.24432646744810702
           }
         },
@@ -5921,7 +5921,7 @@
           "r_anom": 0.4734610373689658,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -5930,10 +5930,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.805208333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4734610373689658
           }
         },
@@ -6020,7 +6020,7 @@
           "r_anom": 0.5191757001050846,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6029,10 +6029,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333336,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5191757001050846
           }
         },
@@ -6117,7 +6117,7 @@
           "r_anom": 0.5266083827361455,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6126,10 +6126,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5266083827361455
           }
         },
@@ -6214,7 +6214,7 @@
           "r_anom": 0.5858825510644826,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6223,10 +6223,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5858825510644826
           }
         },
@@ -6311,7 +6311,7 @@
           "r_anom": 0.6956194328895706,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6320,10 +6320,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6956194328895706
           }
         },
@@ -6410,7 +6410,7 @@
           "r_anom": 0.31077829945461194,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6419,10 +6419,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.31077829945461194
           }
         },
@@ -6507,7 +6507,7 @@
           "r_anom": 0.3230493105587576,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6516,10 +6516,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3230493105587576
           }
         },
@@ -6604,7 +6604,7 @@
           "r_anom": 0.543785900089919,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6613,10 +6613,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.543785900089919
           }
         },
@@ -6701,7 +6701,7 @@
           "r_anom": 0.5421205204779329,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6710,10 +6710,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5421205204779329
           }
         },
@@ -6800,7 +6800,7 @@
           "r_anom": 0.3572402750008723,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6809,10 +6809,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333336,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3572402750008723
           }
         },
@@ -6897,7 +6897,7 @@
           "r_anom": 0.48505503476734807,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -6906,10 +6906,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.48505503476734807
           }
         },
@@ -6994,7 +6994,7 @@
           "r_anom": 0.5608853459054444,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7003,10 +7003,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5608853459054444
           }
         },
@@ -7091,7 +7091,7 @@
           "r_anom": 0.5651761128068968,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7100,10 +7100,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5651761128068968
           }
         },
@@ -7190,7 +7190,7 @@
           "r_anom": 0.3010045516597456,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7199,10 +7199,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333336,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3010045516597456
           }
         },
@@ -7287,7 +7287,7 @@
           "r_anom": 0.2655814637614898,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7296,10 +7296,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.2655814637614898
           }
         },
@@ -7384,7 +7384,7 @@
           "r_anom": 0.4259852397358254,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7393,10 +7393,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.4259852397358254
           }
         },
@@ -7481,7 +7481,7 @@
           "r_anom": 0.3884172697826877,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7490,10 +7490,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.3884172697826877
           }
         },
@@ -7580,7 +7580,7 @@
           "r_anom": 0.01698804027406434,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7589,10 +7589,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333336,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.01698804027406434
           }
         },
@@ -7677,7 +7677,7 @@
           "r_anom": 0.39243629230230614,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7686,10 +7686,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.39243629230230614
           }
         },
@@ -7774,7 +7774,7 @@
           "r_anom": 0.5045388656789775,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7783,10 +7783,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5045388656789775
           }
         },
@@ -7871,7 +7871,7 @@
           "r_anom": 0.5811483893439254,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7880,10 +7880,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5811483893439254
           }
         },
@@ -7970,7 +7970,7 @@
           "r_anom": 0.6547527058130208,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 96,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -7979,10 +7979,10 @@
             "mbe_ref": -1.7809374999999996,
             "slope_ref": 0.7865221303724126,
             "persist_n": 96,
-            "persist_rmse": 2.331330986082128,
-            "persist_mae": 1.9802083333333333,
-            "persist_acc1": 27.083333333333332,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6547527058130208
           }
         },
@@ -8067,7 +8067,7 @@
           "r_anom": 0.6042180512178525,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8076,10 +8076,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6042180512178525
           }
         },
@@ -8164,7 +8164,7 @@
           "r_anom": 0.6521422393061944,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8173,10 +8173,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6521422393061944
           }
         },
@@ -8261,7 +8261,7 @@
           "r_anom": 0.7296116256266892,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8270,10 +8270,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.7296116256266892
           }
         },
@@ -8360,7 +8360,7 @@
           "r_anom": 0.591317003140893,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 192,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8369,10 +8369,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 192,
-            "persist_rmse": 2.236720068910428,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.591317003140893
           }
         },
@@ -8457,7 +8457,7 @@
           "r_anom": 0.7346788080855096,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8466,10 +8466,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.436458333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.7346788080855096
           }
         },
@@ -8554,7 +8554,7 @@
           "r_anom": 0.7700322246302702,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 288,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -8563,10 +8563,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 288,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.8052083333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.7700322246302702
           }
         },
@@ -8653,7 +8653,7 @@
           "r_anom": 0.5340390598475518,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 288,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -8662,10 +8662,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 288,
-            "persist_rmse": 2.2367200689104276,
-            "persist_mae": 1.8083333333333336,
-            "persist_acc1": 36.45833333333333,
-            "persist_acc2": 54.166666666666664,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5340390598475518
           }
         },
@@ -8750,7 +8750,7 @@
           "r_anom": 0.49642465473704156,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 576,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -8759,10 +8759,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 576,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.4364583333333325,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.49642465473704156
           }
         },
@@ -8847,7 +8847,7 @@
           "r_anom": 0.6256020330244774,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -8856,10 +8856,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.805208333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6256020330244774
           }
         },
@@ -8946,7 +8946,7 @@
           "r_anom": 0.6380602056144298,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 288,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.8132986111111111,
@@ -8955,10 +8955,10 @@
             "mbe_ref": -1.7809374999999998,
             "slope_ref": 0.7865221303724127,
             "persist_n": 288,
-            "persist_rmse": 2.8292556441580174,
-            "persist_mae": 2.4364583333333325,
-            "persist_acc1": 18.75,
-            "persist_acc2": 42.70833333333333,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.6380602056144298
           }
         },
@@ -9043,7 +9043,7 @@
           "r_anom": 0.5499993970351198,
           "ref": {
             "available": true,
-            "ref_type": "fixed_climatology_trailing",
+            "ref_type": "climatology",
             "n": 384,
             "rmse_ref": 2.0942015129523357,
             "mae_ref": 1.813298611111111,
@@ -9052,10 +9052,10 @@
             "mbe_ref": -1.7809375,
             "slope_ref": 0.7865221303724126,
             "persist_n": 384,
-            "persist_rmse": 3.348616007646542,
-            "persist_mae": 2.805208333333333,
-            "persist_acc1": 18.75,
-            "persist_acc2": 44.79166666666667,
+            "persist_rmse": 2.38001663159455,
+            "persist_mae": 2.115625,
+            "persist_acc1": 14.583333333333334,
+            "persist_acc2": 50.0,
             "r_anom": 0.5499993970351198
           }
         },
@@ -9153,7 +9153,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -9183,7 +9183,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -9800,7 +9800,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -9830,7 +9830,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -10447,7 +10447,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -10477,7 +10477,7 @@
               "acc2_ref": null,
               "mbe_ref": null,
               "slope_ref": null,
-              "persist_n": 0,
+              "persist_n": 4,
               "persist_rmse": null,
               "persist_mae": null,
               "persist_acc1": null,
@@ -15748,7 +15748,7 @@
             "r_anom": 0.8323623358743483,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 20,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000007,
@@ -15757,10 +15757,10 @@
               "mbe_ref": -2.7600000000000007,
               "slope_ref": 0.00560699753292076,
               "persist_n": 20,
-              "persist_rmse": 2.9073183520213264,
-              "persist_mae": 2.7250000000000014,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345085,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8323623358743483
             }
           },
@@ -15778,7 +15778,7 @@
             "r_anom": -0.7267411169543155,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 20,
               "rmse_ref": 1.7443623476789454,
               "mae_ref": 1.6699999999999995,
@@ -15787,10 +15787,10 @@
               "mbe_ref": -1.6699999999999995,
               "slope_ref": 1.5330202877611279,
               "persist_n": 20,
-              "persist_rmse": 2.318943725061046,
-              "persist_mae": 2.125000000000001,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7267411169543155
             }
           }
@@ -15877,7 +15877,7 @@
             "r_anom": 0.6286927305868611,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -15886,10 +15886,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.6286927305868611
             }
           },
@@ -15907,7 +15907,7 @@
             "r_anom": -0.8305713557385538,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -15916,10 +15916,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.8305713557385538
             }
           }
@@ -16006,7 +16006,7 @@
             "r_anom": 0.8022204644740083,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -16015,10 +16015,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 24,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8022204644740083
             }
           },
@@ -16036,7 +16036,7 @@
             "r_anom": -0.9163771799145368,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16045,10 +16045,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 24,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.9163771799145368
             }
           }
@@ -16135,7 +16135,7 @@
             "r_anom": 0.8427580058621363,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -16144,10 +16144,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8427580058621363
             }
           },
@@ -16165,7 +16165,7 @@
             "r_anom": -0.8819820499117078,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16174,10 +16174,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.8819820499117078
             }
           }
@@ -16266,7 +16266,7 @@
             "r_anom": 0.6510450023513676,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -16275,10 +16275,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.907318352021327,
-              "persist_mae": 2.7250000000000005,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.6510450023513676
             }
           },
@@ -16296,7 +16296,7 @@
             "r_anom": 0.3535079367681208,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16305,10 +16305,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.3189437250610463,
-              "persist_mae": 2.125,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": 0.3535079367681208
             }
           }
@@ -16395,7 +16395,7 @@
             "r_anom": 0.7659819143710721,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -16404,10 +16404,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7659819143710721
             }
           },
@@ -16425,7 +16425,7 @@
             "r_anom": -0.636271251618509,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16434,10 +16434,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.636271251618509
             }
           }
@@ -16524,7 +16524,7 @@
             "r_anom": 0.7940601814174554,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -16533,10 +16533,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 24,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7940601814174554
             }
           },
@@ -16554,7 +16554,7 @@
             "r_anom": -0.783773231377819,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16563,10 +16563,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 24,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.783773231377819
             }
           }
@@ -16653,7 +16653,7 @@
             "r_anom": 0.8491261820389309,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -16662,10 +16662,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8491261820389309
             }
           },
@@ -16683,7 +16683,7 @@
             "r_anom": -0.5737976697554517,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16692,10 +16692,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.5737976697554517
             }
           }
@@ -16784,7 +16784,7 @@
             "r_anom": 0.78540867754317,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -16793,10 +16793,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.907318352021327,
-              "persist_mae": 2.7250000000000005,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.78540867754317
             }
           },
@@ -16814,7 +16814,7 @@
             "r_anom": -0.4446428337370682,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16823,10 +16823,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.3189437250610463,
-              "persist_mae": 2.125,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.4446428337370682
             }
           }
@@ -16913,7 +16913,7 @@
             "r_anom": 0.8754912877240463,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -16922,10 +16922,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8754912877240463
             }
           },
@@ -16943,7 +16943,7 @@
             "r_anom": -0.27736892291774806,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -16952,10 +16952,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.27736892291774806
             }
           }
@@ -17042,7 +17042,7 @@
             "r_anom": 0.9065397129864761,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17051,10 +17051,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.9065397129864761
             }
           },
@@ -17072,7 +17072,7 @@
             "r_anom": -0.723700183194423,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17081,10 +17081,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.723700183194423
             }
           }
@@ -17171,7 +17171,7 @@
             "r_anom": 0.8174365813704616,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17180,10 +17180,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8174365813704616
             }
           },
@@ -17201,7 +17201,7 @@
             "r_anom": -0.5788729536909465,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17210,10 +17210,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.5788729536909465
             }
           }
@@ -17431,7 +17431,7 @@
             "r_anom": 0.8151884184938604,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17440,10 +17440,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8151884184938604
             }
           },
@@ -17461,7 +17461,7 @@
             "r_anom": -0.8582602999181987,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17470,10 +17470,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.8582602999181987
             }
           }
@@ -17560,7 +17560,7 @@
             "r_anom": 0.9029692473795995,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17569,10 +17569,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.9029692473795995
             }
           },
@@ -17590,7 +17590,7 @@
             "r_anom": -0.6496342454392631,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17599,10 +17599,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.6496342454392631
             }
           }
@@ -17689,7 +17689,7 @@
             "r_anom": 0.8654674932096406,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17698,10 +17698,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8654674932096406
             }
           },
@@ -17719,7 +17719,7 @@
             "r_anom": -0.8234990195903565,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17728,10 +17728,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.8234990195903565
             }
           }
@@ -17820,7 +17820,7 @@
             "r_anom": 0.8707887087213623,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17829,10 +17829,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.907318352021327,
-              "persist_mae": 2.7250000000000005,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8707887087213623
             }
           },
@@ -17850,7 +17850,7 @@
             "r_anom": -0.6842055019499732,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17859,10 +17859,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.3189437250610463,
-              "persist_mae": 2.125,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.6842055019499732
             }
           }
@@ -17949,7 +17949,7 @@
             "r_anom": 0.7973239698662011,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -17958,10 +17958,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7973239698662011
             }
           },
@@ -17979,7 +17979,7 @@
             "r_anom": -0.7314876126319989,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -17988,10 +17988,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7314876126319989
             }
           }
@@ -18078,7 +18078,7 @@
             "r_anom": 0.839265144347658,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18087,10 +18087,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.839265144347658
             }
           },
@@ -18108,7 +18108,7 @@
             "r_anom": -0.7877802146097233,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18117,10 +18117,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7877802146097233
             }
           }
@@ -18207,7 +18207,7 @@
             "r_anom": 0.8542807625943938,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18216,10 +18216,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8542807625943938
             }
           },
@@ -18237,7 +18237,7 @@
             "r_anom": -0.7765936077387792,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18246,10 +18246,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7765936077387792
             }
           }
@@ -18338,7 +18338,7 @@
             "r_anom": 0.7665013538546561,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18347,10 +18347,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.907318352021327,
-              "persist_mae": 2.7250000000000005,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7665013538546561
             }
           },
@@ -18368,7 +18368,7 @@
             "r_anom": -0.7441575669550522,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18377,10 +18377,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.3189437250610463,
-              "persist_mae": 2.125,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7441575669550522
             }
           }
@@ -18467,7 +18467,7 @@
             "r_anom": 0.6631210607771411,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18476,10 +18476,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.6631210607771411
             }
           },
@@ -18497,7 +18497,7 @@
             "r_anom": 0.01518386528942653,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18506,10 +18506,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": 0.01518386528942653
             }
           }
@@ -18596,7 +18596,7 @@
             "r_anom": 0.8431967453478852,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18605,10 +18605,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8431967453478852
             }
           },
@@ -18626,7 +18626,7 @@
             "r_anom": -0.47329484171402597,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18635,10 +18635,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.47329484171402597
             }
           }
@@ -18725,7 +18725,7 @@
             "r_anom": 0.49863235331617434,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18734,10 +18734,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.49863235331617434
             }
           },
@@ -18755,7 +18755,7 @@
             "r_anom": 0.06962571181642999,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18764,10 +18764,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": 0.06962571181642999
             }
           }
@@ -18856,7 +18856,7 @@
             "r_anom": 0.38377849115096857,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18865,10 +18865,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.907318352021327,
-              "persist_mae": 2.7250000000000005,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.38377849115096857
             }
           },
@@ -18886,7 +18886,7 @@
             "r_anom": -0.5032339469206405,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -18895,10 +18895,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.3189437250610463,
-              "persist_mae": 2.125,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.5032339469206405
             }
           }
@@ -18985,7 +18985,7 @@
             "r_anom": 0.761171624828627,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -18994,10 +18994,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.761171624828627
             }
           },
@@ -19015,7 +19015,7 @@
             "r_anom": -0.6503415838215302,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19024,10 +19024,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.6503415838215302
             }
           }
@@ -19114,7 +19114,7 @@
             "r_anom": 0.9235437107747098,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19123,10 +19123,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.9235437107747098
             }
           },
@@ -19144,7 +19144,7 @@
             "r_anom": -0.7121964043366537,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19153,10 +19153,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7121964043366537
             }
           }
@@ -19243,7 +19243,7 @@
             "r_anom": 0.783804629130686,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19252,10 +19252,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.783804629130686
             }
           },
@@ -19273,7 +19273,7 @@
             "r_anom": -0.7430915693711647,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19282,10 +19282,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7430915693711647
             }
           }
@@ -19503,7 +19503,7 @@
             "r_anom": 0.6579661280880896,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19512,10 +19512,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.6579661280880896
             }
           },
@@ -19533,7 +19533,7 @@
             "r_anom": 0.1327300792983772,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19542,10 +19542,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": 0.1327300792983772
             }
           }
@@ -19632,7 +19632,7 @@
             "r_anom": 0.625240282789897,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19641,10 +19641,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.625240282789897
             }
           },
@@ -19662,7 +19662,7 @@
             "r_anom": -0.21788184743727215,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19671,10 +19671,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.21788184743727215
             }
           }
@@ -19761,7 +19761,7 @@
             "r_anom": 0.7658268123670176,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19770,10 +19770,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7658268123670176
             }
           },
@@ -19791,7 +19791,7 @@
             "r_anom": -0.6646920583297076,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19800,10 +19800,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.6646920583297076
             }
           }
@@ -19892,7 +19892,7 @@
             "r_anom": 0.9128737014109508,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -19901,10 +19901,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920772,
               "persist_n": 8,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.9128737014109508
             }
           },
@@ -19922,7 +19922,7 @@
             "r_anom": -0.5504382238357934,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 8,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -19931,10 +19931,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 8,
-              "persist_rmse": 2.2282279955157183,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.5504382238357934
             }
           }
@@ -20021,7 +20021,7 @@
             "r_anom": 0.8572628540054033,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -20030,10 +20030,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8572628540054033
             }
           },
@@ -20051,7 +20051,7 @@
             "r_anom": -0.42510814902256866,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -20060,10 +20060,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.42510814902256866
             }
           }
@@ -20150,7 +20150,7 @@
             "r_anom": 0.8749055703917359,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -20159,10 +20159,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920742,
               "persist_n": 12,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000001,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345085,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8749055703917359
             }
           },
@@ -20180,7 +20180,7 @@
             "r_anom": -0.5268693457583071,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 1.7443623476789454,
               "mae_ref": 1.67,
@@ -20189,10 +20189,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611272,
               "persist_n": 12,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.5268693457583071
             }
           }
@@ -20281,7 +20281,7 @@
             "r_anom": 0.9277067904859568,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -20290,10 +20290,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920742,
               "persist_n": 12,
-              "persist_rmse": 2.5322914524201208,
-              "persist_mae": 1.9250000000000007,
+              "persist_rmse": 1.4361406616345085,
+              "persist_mae": 1.2250000000000005,
               "persist_acc1": 50.0,
-              "persist_acc2": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.9277067904859568
             }
           },
@@ -20311,7 +20311,7 @@
             "r_anom": -0.23630111283701893,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 1.7443623476789454,
               "mae_ref": 1.67,
@@ -20320,10 +20320,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611272,
               "persist_n": 12,
-              "persist_rmse": 2.2282279955157187,
-              "persist_mae": 2.049999999999999,
-              "persist_acc1": 25.0,
-              "persist_acc2": 25.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.23630111283701893
             }
           }
@@ -20410,7 +20410,7 @@
             "r_anom": 0.7616685110779409,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -20419,10 +20419,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 24,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.225,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.7616685110779409
             }
           },
@@ -20440,7 +20440,7 @@
             "r_anom": -0.7291866380738911,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 24,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -20449,10 +20449,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 24,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7291866380738911
             }
           }
@@ -20539,7 +20539,7 @@
             "r_anom": 0.8930037402110542,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -20548,10 +20548,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.8930037402110542
             }
           },
@@ -20569,7 +20569,7 @@
             "r_anom": -0.7291866380738914,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -20578,10 +20578,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.7291866380738914
             }
           }
@@ -20670,7 +20670,7 @@
             "r_anom": 0.5239766173812118,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 2.942957695924291,
               "mae_ref": 2.7600000000000016,
@@ -20679,10 +20679,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920742,
               "persist_n": 12,
-              "persist_rmse": 4.29563732174866,
-              "persist_mae": 4.224999999999999,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345085,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.5239766173812118
             }
           },
@@ -20700,7 +20700,7 @@
             "r_anom": 0.055777363700801406,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 12,
               "rmse_ref": 1.7443623476789454,
               "mae_ref": 1.67,
@@ -20709,10 +20709,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611272,
               "persist_n": 12,
-              "persist_rmse": 1.896048522585854,
-              "persist_mae": 1.75,
-              "persist_acc1": 25.0,
-              "persist_acc2": 50.0,
+              "persist_rmse": 0.8760707733967614,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": 0.055777363700801406
             }
           }
@@ -20799,7 +20799,7 @@
             "r_anom": 0.6115494687314642,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 2.9429576959242905,
               "mae_ref": 2.7600000000000016,
@@ -20808,10 +20808,10 @@
               "mbe_ref": -2.7600000000000016,
               "slope_ref": 0.005606997532920754,
               "persist_n": 16,
-              "persist_rmse": 4.984475900232643,
-              "persist_mae": 4.800000000000002,
-              "persist_acc1": 0.0,
-              "persist_acc2": 0.0,
+              "persist_rmse": 1.4361406616345083,
+              "persist_mae": 1.2250000000000005,
+              "persist_acc1": 50.0,
+              "persist_acc2": 75.0,
               "r_anom": 0.6115494687314642
             }
           },
@@ -20829,7 +20829,7 @@
             "r_anom": -0.22649536741015283,
             "ref": {
               "available": true,
-              "ref_type": "fixed_climatology_trailing",
+              "ref_type": "climatology",
               "n": 16,
               "rmse_ref": 1.7443623476789452,
               "mae_ref": 1.67,
@@ -20838,10 +20838,10 @@
               "mbe_ref": -1.67,
               "slope_ref": 1.5330202877611276,
               "persist_n": 16,
-              "persist_rmse": 1.704406054905931,
-              "persist_mae": 1.6499999999999995,
-              "persist_acc1": 0.0,
-              "persist_acc2": 75.0,
+              "persist_rmse": 0.8760707733967615,
+              "persist_mae": 0.7749999999999995,
+              "persist_acc1": 75.0,
+              "persist_acc2": 100.0,
               "r_anom": -0.22649536741015283
             }
           }

@@ -36,6 +36,14 @@ DEFAULT_EVAL = {
     "score_v13_tie_min_gap": 0.5,
     "score_ref_window_days": 15,
     "score_ref_min_days": 5,
+    # 参照模式（"尺子"）。默认 `target` = skill-v13 上线时实际生效、也是
+    # docs/skill-v13-first-principles.md §7 全部验证所用口径：
+    #   气候态 = 目标日之前 15 天同日历同时刻均值；持续性 = 有效时刻前一天
+    #   同一时刻的观测。参照与源、块、起报日、lead 全部无关。
+    # 这一键**必须显式存在**：它曾经被删掉，参照静默退回另一把尺子，
+    # 长时效持续性参照由 1.30 劣化到 2.19，分数整体上抬 5~10 分。
+    "score_ref_mode": "target",
+    "score_ref_smooth_days": 7,
     "score_composite_alpha": 0.5,
     "deprecated_in_skill_v5": [
         "score_skill_k", "score_index_gain", "score_composite_gain",

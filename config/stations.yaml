@@ -118,5 +118,13 @@ eval:
   score_v9_min_events: 30        # 覆盖窗口内 ≥1mm 观测事件少于此值 → 降水维只标证据不足
   score_v9_occ_weight: 0.50      # 降水：晴雨/多阈值 Brier 占 50%
   score_v9_amt_weight: 0.50      # 降水：全样本雨量 MAE 占 50%
-  score_composite_alpha: 0.5            # 温度:降水 = 1:1（显式业务价值，非隐含缺省）
-  score_composite_alpha: 0.5
+  score_composite_alpha: 0.5     # 温度:降水 = 1:1（显式业务价值，非隐含缺省）
+  # —— 参照（"考卷的刻度"）：skill-v13 的全部验证都在这一组参数下取得 ——
+  # target = 目标日之前 15 天同日历同时刻均值；持续性 = 有效时刻前一天的
+  # 同一时刻观测。参照与源/块/起报日/lead 无关，所有源看到同一个 ℓ_ref。
+  # 改动任一项（含换成 issue_trailing / fixed_trailing）= 口径变更，须升版
+  # 并重录 golden baseline；块缓存指纹里带 score_ref_mode，会自动失效重算。
+  score_ref_mode: target
+  score_ref_smooth_days: 7
+  score_ref_window_days: 15
+  score_ref_min_days: 5

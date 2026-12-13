@@ -154,6 +154,36 @@
 - `run_anchored`（起报日前 15 天线性外推）与 `target`（目标日前 15 天）
   仅保留作对照/归档回放，不是生产口径。
 
+### 4.1 skill-v13 的参照：`target`，以及一次"换尺子"的事故
+
+`skill-v13`（§18）自上线起实际使用的参照模式是 **`target`**：
+
+| 项 | 定义 | 与源/块/lead 的关系 |
+|---|---|---|
+| 气候态 `rmse_ref` | 目标日之前 15 天（`score_ref_window_days`）同日历同时刻的均值 | 无关（同一格所有源同一个数） |
+| 持续性 `persist_rmse` | **有效时刻前一天的同一时刻观测** | 无关（与 lead 无关、与起报日无关） |
+
+`Q` 的 `ℓ_ref` 取两者在每个 `(分量, lead)` 上更强的一个（§18）。这一点在
+`docs/skill-v13-first-principles.md` §3 的表述（"起报前 14 天"、"昨天同一时刻"）
+与代码是**一致的**：`target` 的持续性锚在**有效时刻**，"昨天"就是目标日的前一天。
+
+**事故记录（2026-12-13）**：清理 v10–v12 的一轮重构把参照模式写死成
+`fixed_trailing`（`SCORE_REF_MODE = "fixed"` + `mode="fixed_trailing"`，
+`apply_score_ref_params` 被删除、配置键被忽略）。`fixed_trailing` 的持续性支是
+**起报日**前最近一次同小时观测，于是：
+
+| lead | 1 | 4 | 7 | 10 | 13 |
+|---|---:|---:|---:|---:|---:|
+| median `persist_rmse`（target，正确） | 1.30 | 1.30 | 1.30 | 1.30 | 1.30 |
+| median `persist_rmse`（fixed_trailing，漂移） | 1.52 | 1.70 | 2.11 | 2.07 | 2.07 |
+
+长时效参照被"变弱"→ `SS = 1 − ℓ/ℓ_ref` 变大 → 综合分整体上抬（实测
+`all` 榜 32 家上抬 5.4–11.1 分，名次移动）。这不是优化，是**刻度漂移**。
+修复方式：`score_ref_mode` 回到 `DEFAULT_EVAL` 与 `config/stations.yaml` 的
+显式键，`apply_score_ref_params` 恢复为唯一装载入口，参照索引按
+`SCORE_REF_MODE` 构建（不再硬编码）；`score_ref_mode` 已在块缓存指纹里，
+改尺子会自动让 41 个块缓存失效重算。
+
 ## 5. 综合与聚合
 
 > **v8 生产口径见 §13**：本节描述的是 v5-v7 的 R（桶内 z 分）分支，保留供
