@@ -1630,8 +1630,7 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
     # skill-v9：proper 损失的可加原料（多阈值列联 + 雨量误差和）。只随 v9
     # 口径落盘，避免给 v5-v8 的历史块平白增加体积。
     # skill-v10 复用同一份充分统计量（它需要逐档 2×2 计数），所以一并纳入。
-    if (is_v9_family() or is_v10_family() or is_v11_family()
-            or is_v12_family() or is_v13_family()):
+    if is_v9_family() or is_v13_family():
         thrs = (V9_HOURLY_THRESHOLDS if str(grade_kind).lower() == "1h"
                 else V9_DAILY_THRESHOLDS)
         tws = (V9_HOURLY_THRESHOLD_WEIGHTS if str(grade_kind).lower() == "1h"
@@ -1653,12 +1652,6 @@ def _precip_score_cell(obs_vals, fcst_vals, threshold, min_sample,
 # 湿域对数比的抽样方差 ∝ 1/n_wet；不收缩时块间噪声会把 ICC 压到证据门以下，
 # 使降水维对所有源退化成 50。取值见 config `eval.score_amt_wet_shrink_k`。
 SCORE_AMT_WET_SHRINK_K = 10.0
-
-
-def apply_score_amt_wet_shrink(k: float | None = None) -> None:
-    """装载湿域雨量技能的信度收缩系数（config eval.score_amt_wet_shrink_k）。"""
-    global SCORE_AMT_WET_SHRINK_K
-    SCORE_AMT_WET_SHRINK_K = 0.0 if k is None else max(0.0, float(k))
 
 
 def precip_amount_metrics(obs_vals, fcst_vals, min_sample,
@@ -1752,7 +1745,7 @@ def precip_amount_metrics(obs_vals, fcst_vals, min_sample,
     #   * 空报必罚：干样本 O=0 而 F>0 直接进分子；
     #   * 可加充分统计量（Σo / n / Σ|f−o|），bootstrap 可逐位重算。
     # 不做硬截断，交给 `_soft_skill` 渐近压缩（恢复"不硬触底"的声明）。
-    if is_v6_family() and wet_threshold is not None:
+    if wet_threshold is not None:
         # skill-v6（2026-11 第一性原理复核 D1）：**湿域对数比**。
         # 判决性理由：L1（Σ|F−O|）的最优常数预报是中位数，而小时降水 95.4%
         # 为 0 ⇒ 中位数 = 0 ⇒ "永远报零雨"是全样本 L1 的理论最优解。于是
@@ -1808,7 +1801,7 @@ def precip_amount_metrics(obs_vals, fcst_vals, min_sample,
                     raw *= shrink
             out["amt_skill"] = round(raw, 4)
         return out
-    if is_v5_family() and amt_floor is not None:
+    if (SCORE_SCHEME in SKILL_SCHEMES) and amt_floor is not None:
         den = max(so, float(amt_floor) * n)
         if den > 0:
             s = 1.0 - float(np.abs(f - o).sum()) / den
@@ -2306,131 +2299,21 @@ PRECIP_SCALE_NORM: dict[str, dict[str, float]] = {
               "ord_skill": 1.9957007889, "grade_ets": 2.1671299494},
 }
 
-SCORE_SCHEME = "slope-v2"
+SCORE_SCHEME = "skill-v13"
 SCORE_SKILL_K = 1.535
 SCORE_SKILL_CENTER = 50.0
-#: "技能量表"家族：这些口径的分都是 50=无技巧 / 100=完美（相对 slope-v2 的
-#: 0~100 换算分）。
-SKILL_SCHEMES = ("skill-v3", "skill-v4", "skill-v5", "skill-v6", "skill-v7",
-                 "skill-v8", "skill-v9", "skill-v10", "skill-v11",
-                 "skill-v12")
-
-
-def is_v10_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v10**（PQS：相对冻结基线的绝对技能综合分）。
-
-    v10 复用 v9 的分块面板与逐格充分统计量，但**发布分**由 `score_v10` 重新
-    聚合：温度用 CLIPER 冻结尺度 `τ²` 作分母、降水用严格有界的列联表效用
-    `U`、聚合改为 n-加权（名义权重 = 有效权重）。覆盖不进分数，另发
-    `PQS_full`（责任分）。详见 `docs/skill-v10-design.md`。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v10"
-
-
-def is_v11_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v11**（CFU 单榜效用分）。
-
-    v11 完全放弃免费基线：每个目标案例只问"这家实际交付了多少用户效用"。
-    温度用有界效用 `1/(1+(RMSE/σ_T)²)`，降水用逐阈值平衡有雨/无雨的 Brier
-    效用；缺报效用为 0 且分母保留。`CFU/100 = 覆盖率 × 覆盖内效用`，
-    值域恒为 `[0,100]`，不存在负分。详见 `docs/single-board-cfu-design.md`。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v11"
-
-
-def is_v12_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v12**（AFS 同台公平实力分）。
-
-    v12 把“准确度”和“覆盖”拆开：`AFS = 50 + C·(A_covered−50)`。
-    `A_covered` 是覆盖内相对气候态的技能分（温度 MSE 技能、降水类平衡
-    晴雨决策分 + 雨量技能）；`50` = 打平气候态，`100` = 完美，`0` = 最差；
-    缺报/短时效按 50 计入；晚接入用同台桥接校正难度；空块不进分母。
-    详见 `score_v12.py` 与 `SCORING.md §17`。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v12"
+#: 仅有两套仍在维护的评分口径；50=无技巧 / 100=完美。
+SKILL_SCHEMES = ("skill-v9", "skill-v13")
 
 
 def is_v13_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v13**（单榜实力分 ``Q``）。
-
-    v13 只发布**一个**榜：`Q = 50 + 50·clip(ΣW·SS/ΣW)`。
-    `SS` 是逐案例技能 `1 − ℓ/ℓ_ref`（`ℓ_ref` 为"气候态 / 持续性 / 气候概率"
-    参照链的**源无关标量**）；覆盖 `Cov` 只进"实用下界" `q_lb`、不乘进实力；
-    `Q` 排序、`Cov` 与 `n_blocks` 只作披露列。详见 `score_v13.py` 与
-    `SCORING.md §18`。
-    """
+    """当前口径是否是 **skill-v13**（单榜实力分 ``Q``）。"""
     return (SCORE_SCHEME if scheme is None else scheme) == "skill-v13"
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v9**（第一性原理 proper-loss 轮）。
-
-    v9 复用 v8 的分块面板与单格诊断（便于同屏对照），但**发布分**完全由
-    `score_v9` 从逐格 proper 损失重新聚合：先累加分子/分母，再作比；不做
-    双向难度劈分、不做 EB 收缩、不用 no-skill 多数决、不把覆盖折成证据量。
-    """
+    """当前口径是否是 **skill-v9**（第一性原理 proper-loss 轮）。"""
     return (SCORE_SCHEME if scheme is None else scheme) == "skill-v9"
-
-
-def is_v8_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v8**（2026-11 绝对技能综合分轮）。
-
-    v8 继承 v6/v7 的全部单格评分机制（湿域对数比、阻尼只压正支、acc2 退化
-    返回缺测、族内归一、no-skill 桶清零），只改**综合分的构念**：
-      · 综合分不再是"桶内 z 分的 α 加权"（50=同台平均），而是
-        `50 + α(T−50) + (1−α)(P−50)` 的**绝对技能分**（50=气候参照，
-        100=完美）；名次只是这个绝对分的降序，不再反过来定义分数；
-      · 去掉 μ/σ 标准化、Winsor 尺度、φ 公共收缩与冻结尺度——这些参数
-        都是"参评池的函数"，而公众需要的是可跨期比较的真实实力；
-      · 可靠性不再逐格乘 √ρ_K；它在聚合层由**分块经验贝叶斯收缩**承担，
-        并新增**目标覆盖份额** q（短覆盖源向面板均值收缩），决策单位与
-        "总榜要回答的目标人口"一致；
-      · 单维证据不再产生综合分排名：综合分只在两维都有可评证据时发布，
-        其余如实标 `temp_only` / `precip_only` 并且不参与综合名次。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v8"
-
-
-def is_v7_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v7**（2026-11 综合分证据加权轮）。
-
-    v7 继承 v6 的全部单格评分机制（湿域对数比、阻尼只压正支、acc2 退化
-    返回缺测、族内归一），只改**聚合层的测量机制**：
-      · 证据门从单格信度 ICC(1) 换成聚合信度 ICC(K)（Spearman-Brown）；
-      · 二值退出改成按聚合信度连续加权，消除 0.2 阈值的悬崖；
-      · 综合分改为逐维 `α × √ρ_K` 加权后相加，不再用两维公共收缩因子，
-        单维格也不再被放大 1/α；
-      · "无证据"与"平均"分离：计算层仍用 50 保持可加，发布层输出 null（—）。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v7"
-
-
-def is_v6_family(scheme: str | None = None) -> bool:
-    """当前口径是否包含 **skill-v6** 的机制修正（v6/v7）。
-
-    v6 与 v5 的差别全部是**机制**修正，不是调参：
-      · D1 雨量技能换到湿域对数比（`precip_amount_metrics`）；
-      · D2 频率阻尼只作用于正的 ETS（`_skill_value`）；
-      · D5 `acc2` 在 a_ref≥1 时返回 None（不再把"与参照相同"记成满分）；
-      · D3 降水族内按标定离散度归一（`_family_normalized`）。
-    v7 继承这四条；v5 分支原样保留，供归档月报回放。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v6", "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-        "skill-v11")
-
-
-def is_v5_family(scheme: str | None = None) -> bool:
-    """当前口径是否按 **skill-v5 语义**（含 v6 / v7 修正版）计算。
-
-    v6/v7 只改测量机制（见 `is_v6_family` / `is_v7_family`），其余子项换算、
-    证据族门、软压缩、展示映射与 v5 完全一致；因此凡是判"v5 家族"的分支
-    都必须把 v6/v7 一并纳入，否则会静默退回 slope-v2 的老路径。
-    v3/v4 仍返回 False。
-    """
-    return (SCORE_SCHEME if scheme is None else scheme) in (
-        "skill-v5", "skill-v6", "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-        "skill-v11", "skill-v12")
 
 # skill-v4：雨量技能分母下限（mm；按轨分别配置）与校准扣分项的下行预算。
 SCORE_AMT_FLOOR_HOURLY = 0.05
@@ -2503,124 +2386,14 @@ SCORE_REACH_FLOOR = 0.05
 SCORE_RANK_FROZEN_SCALE: dict | None = None
 
 
-def _frozen_scale_for(T: np.ndarray, track: str | None = None) -> dict | None:
-    """把冻结尺度取成与 `rank_from_scores` 输入同形的 (1, c) 数组。
-
-    存储格式是**按榜分轨**的逐列数组：
-
-        {"hourly": {mu_t: [...], sd_t: [...], mu_p, sd_p, phi},
-         "daily":  {...}}
-
-    为什么必须按榜存（而不是一份通用的"每列尺度"）：三张榜的列轴长度不同——
-    小时榜 `K×H`、日榜 `K×D`、**总榜 `K×(H+D)` 是两条单轨的横向拼接**。若只
-    存一份，总榜就只能靠"列数恰好相等"来误配，而那在 H≠D 时根本不成立。
-
-    `all` 榜由 hourly+daily 拼接而成，因此这里同样按段拼接（与
-    `_panel_matrices` 里 `np.hstack` 的列序严格一致：先全部小时列、再全部日列）。
-
-    列数对不上时返回 None（宁可退回当期尺度，也不静默错配到别的列上）。
-    """
-    fz = SCORE_RANK_FROZEN_SCALE or {}
-    T = np.asarray(T, dtype=float)
-    c = int(T.shape[-1])
-    keys = ("mu_t", "sd_t", "mu_p", "sd_p", "phi")
-    if track in ("hourly", "daily"):
-        src = fz.get(track)
-        if not isinstance(src, dict):
-            return None
-        per_key = {k: src.get(k) for k in keys}
-    elif track == "all":
-        hz, dl = fz.get("hourly"), fz.get("daily")
-        if not isinstance(hz, dict) or not isinstance(dl, dict):
-            return None
-        per_key = {}
-        for k in keys:
-            h, d = hz.get(k), dl.get(k)
-            if h is None or d is None:
-                per_key[k] = None
-            else:
-                per_key[k] = list(np.asarray(h, dtype=float).reshape(-1)) + \
-                    list(np.asarray(d, dtype=float).reshape(-1))
-    else:
-        return None
-    out: dict[str, np.ndarray] = {}
-    for key in keys:
-        v = per_key.get(key)
-        if v is None:
-            continue
-        arr = np.asarray(v, dtype=float).reshape(-1)
-        if arr.shape[0] != c:
-            return None
-        out[key] = arr.reshape((1, c))
-    return out if "mu_t" in out and "sd_t" in out else None
-
-
-def apply_frozen_rank_scale(scale: dict | None) -> None:
-    """装载名次分的冻结尺度（μ/σ/φ 的逐列数组）；None = 回到当期池标准化。
-
-    为什么需要它（D4）：`R = 50 + scale·√ρ_c·(α z_T+(1−α) z_P)/σ_d` 里的
-    z 分分母就是**当期参评池**的离散度。只要分母来自当期数据，增删一个源
-    就必然移动所有幸存者的分数（实测加入一个源可让幸存者 R 变 7 分）。
-    冻结到标定期后，"加入/删除任意源 ⇒ 幸存者 R 逐位不变"成为恒等式。
-    """
-    global SCORE_RANK_FROZEN_SCALE
-    SCORE_RANK_FROZEN_SCALE = None if scale is None else dict(scale)
-
-
 def apply_score_scheme(scheme: str | None) -> None:
     """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v13`。"""
     global SCORE_SCHEME
-    s = str(scheme or "slope-v2").strip().lower()
-    if s not in ("slope-v2", "skill-v3", "skill-v4", "skill-v5", "skill-v6",
-                 "skill-v7", "skill-v8", "skill-v9", "skill-v10",
-                 "skill-v11", "skill-v12", "skill-v13"):
+    s = str(scheme or "skill-v13").strip().lower()
+    if s not in SKILL_SCHEMES:
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
 
-
-def apply_score_ref_params(mode: str | None = None,
-                           smooth_days: int | None = None) -> None:
-    """装载 skill-v5 参照参数（config eval.score_ref_mode / score_ref_smooth_days）。
-
-    `fixed`（对称日历窗）用于归档月报；`fixed_trailing`（目标日之前 2×smooth
-    天）用于实时榜，二者都只依赖（站, 有效时刻）的过去信息。
-    """
-    global SCORE_REF_MODE, SCORE_REF_SMOOTH_DAYS
-    if mode is not None:
-        m = str(mode).strip().lower()
-        if m not in ("fixed", "fixed_trailing", "issue_trailing",
-                     "run_anchored", "target"):
-            raise ValueError(f"未知 score_ref_mode: {mode!r}")
-        SCORE_REF_MODE = m
-    if smooth_days is not None:
-        SCORE_REF_SMOOTH_DAYS = max(1, int(smooth_days))
-
-
-def apply_score_reliability(enabled: bool | None = None,
-                            min_rho: float | None = None,
-                            winsor_k: float | None = None,
-                            exit_rho: float | None = None,
-                            publish_min_evidence: float | None = None) -> None:
-    """装载可靠性加权开关、信度下限、退出阈值与稳健尺度截断（config eval.score_*）。
-
-    `winsor_k`：桶内 μ/σ 的中位数±k·1.4826·MAD 双侧截断倍数；0 = 关闭。
-    `exit_rho`：桶级证据门的退出阈值（ρ < exit_rho ⇒ 该维在该天桶退出 R）。
-    `publish_min_evidence`（skill-v7）：逐源证据份额低于该值时，该维发布 null
-    （页面显示 —），不把中性占位 50 冒充当"平均"。
-    """
-    global SCORE_RELIABILITY_WEIGHTING, SCORE_RELIABILITY_MIN, SCORE_WINSOR_K
-    global SCORE_RELIABILITY_EXIT, SCORE_PUBLISH_MIN_EVIDENCE
-    if enabled is not None:
-        SCORE_RELIABILITY_WEIGHTING = bool(enabled)
-    if min_rho is not None:
-        SCORE_RELIABILITY_MIN = max(0.0, min(1.0, float(min_rho)))
-    if winsor_k is not None:
-        SCORE_WINSOR_K = max(0.0, float(winsor_k))
-    if exit_rho is not None:
-        SCORE_RELIABILITY_EXIT = max(0.0, min(1.0, float(exit_rho)))
-    if publish_min_evidence is not None:
-        SCORE_PUBLISH_MIN_EVIDENCE = max(0.0, min(1.0,
-                                                float(publish_min_evidence)))
 
 def apply_score_v9_params(min_coverage: float | None = None,
                           min_events: int | None = None,
@@ -2636,81 +2409,6 @@ def apply_score_v9_params(min_coverage: float | None = None,
         V9_OCC_WEIGHT = max(0.0, float(occ_weight))
     if amt_weight is not None:
         V9_AMT_WEIGHT = max(0.0, float(amt_weight))
-
-
-def apply_score_composite_params(alpha: float | None = None,
-                                 sd_temp: float | None = None,
-                                 sd_precip: float | None = None,
-                                 rank_scale: float | None = None,
-                                 tau: float | None = None,
-                                 display_gain: float | None = None,
-                                 lead_weights: dict | None = None) -> None:
-    """装载 skill-v5 综合分参数（config eval.score_composite_* / score_skill_tau）。
-
-    全部是**冻结常量**，不随当期 μ/σ 自适应；变更视为评分口径变更。
-    """
-    global SCORE_COMPOSITE_ALPHA, SCORE_COMPOSITE_SD_TEMP
-    global SCORE_COMPOSITE_SD_PRECIP, SCORE_RANK_SCALE
-    global SCORE_SKILL_TAU, SCORE_V5_DISPLAY_GAIN, SCORE_LEAD_WEIGHTS
-    if alpha is not None:
-        SCORE_COMPOSITE_ALPHA = max(0.0, min(1.0, float(alpha)))
-    if sd_temp is not None:
-        SCORE_COMPOSITE_SD_TEMP = max(1e-6, float(sd_temp))
-    if sd_precip is not None:
-        SCORE_COMPOSITE_SD_PRECIP = max(1e-6, float(sd_precip))
-    if rank_scale is not None:
-        SCORE_RANK_SCALE = max(0.0, float(rank_scale))
-    if tau is not None:
-        SCORE_SKILL_TAU = max(0.0, float(tau))
-    if display_gain is not None:
-        SCORE_V5_DISPLAY_GAIN = max(0.0, float(display_gain))
-    if lead_weights:
-        parsed = []
-        for key, w in lead_weights.items():
-            try:
-                lo_s, hi_s = str(key).split("-", 1)
-                lo, hi = int(lo_s), int(hi_s)
-            except ValueError as e:
-                raise ValueError(f"score_lead_weights 键必须是 '起-止'：{key!r}") from e
-            parsed.append((lo, hi, float(w)))
-        if parsed:
-            SCORE_LEAD_WEIGHTS = tuple(sorted(parsed))
-
-
-def apply_score_skill_k(k: float | None = None) -> None:
-    """装载 skill 下半段展示压缩参数（config eval.score_skill_k）。"""
-    global SCORE_SKILL_K
-    SCORE_SKILL_K = 1.535 if k is None else max(0.0, float(k))
-
-
-def apply_score_amt_floors(hourly_mm: float | None = None,
-                           daily_mm: float | None = None) -> None:
-    """装载 skill-v4 雨量技能分母下限 κ（config eval.score_amt_floor_*）。"""
-    global SCORE_AMT_FLOOR_HOURLY, SCORE_AMT_FLOOR_DAILY
-    if hourly_mm is not None:
-        SCORE_AMT_FLOOR_HOURLY = max(0.0, float(hourly_mm))
-    if daily_mm is not None:
-        SCORE_AMT_FLOOR_DAILY = max(0.0, float(daily_mm))
-
-
-def apply_score_penalty_lambdas(temp: float | None = None,
-                                precip: float | None = None) -> None:
-    """装载 skill-v4 校准扣分项的下行预算 λ（0~1；不占正向权重）。"""
-    global SCORE_PENALTY_LAMBDA_TEMP, SCORE_PENALTY_LAMBDA_PRECIP
-    if temp is not None:
-        SCORE_PENALTY_LAMBDA_TEMP = max(0.0, min(1.0, float(temp)))
-    if precip is not None:
-        SCORE_PENALTY_LAMBDA_PRECIP = max(0.0, min(1.0, float(precip)))
-
-
-def apply_score_freq_damping(gamma: float | None = None,
-                             tol: float | None = None) -> None:
-    """装载降水频率校准阻尼参数（config eval.score_freq_damp_*）。"""
-    global SCORE_FREQ_DAMP_GAMMA, SCORE_FREQ_DAMP_TOL
-    if gamma is not None:
-        SCORE_FREQ_DAMP_GAMMA = max(0.0, float(gamma))
-    if tol is not None:
-        SCORE_FREQ_DAMP_TOL = max(1.0, float(tol))
 
 
 def _frequency_damping(bias) -> float:
@@ -2794,7 +2492,7 @@ def _skill_value(key: str, metrics: dict) -> float | None:
         if m is None or r is None or r <= 0:
             return None
         raw = float(1.0 - float(m) / float(r))
-        return _soft_skill(raw) if is_v5_family() else \
+        return _soft_skill(raw) if (SCORE_SCHEME in SKILL_SCHEMES) else \
             max(-1.0, min(1.0, raw))
     if key in ("acc1", "acc2"):
         a = metrics.get(key)
@@ -2808,10 +2506,10 @@ def _skill_value(key: str, metrics: dict) -> float | None:
             # v5 走 `return 1.0 if a>=1 else None` 的捷径，把"与参照相同"记成
             # "完美"，实测让四项全打平参照的源拿到 T=62.5（应为 50）。
             # 该格无可比信息 ⇒ None（缺项），绝不返回 0 或 1（§10.2 纪律）。
-            if is_v6_family():
+            if True:
                 return None
             return 1.0 if a >= 1.0 else None
-        if is_v5_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             # 对称命中：分段线性（上侧 /(1−a_ref)、下侧 /a_ref）。
             # 旧实现用 Möbius 归一，局部斜率随 a_ref 漂移（同一 +5pp 改进在
             # a_ref=0.95 时直接满分、在 0.70 时只值 1/3），是一个未声明的
@@ -2829,13 +2527,13 @@ def _skill_value(key: str, metrics: dict) -> float | None:
         # 是"参照自己与观测的相关"，把它填进模型技能是语义错误（发现 23）。
         if v is None:
             return None
-        return _soft_skill(float(v)) if is_v5_family() else \
+        return _soft_skill(float(v)) if (SCORE_SCHEME in SKILL_SCHEMES) else \
             max(-1.0, min(1.0, float(v)))
     if key in ("ets", "grade_ets", "ord_skill"):
         v = metrics.get(key)
         if v is None:
             return None
-        if is_v5_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             # 同类朴素参照的最佳值是 ETS 的**可达上界**：0.05 的 ETS 在
             # "上界=1"的旧读法里像 5% 的技巧，在这里显式声明它不是满分制 5%。
             den = max(1.0 - float(SCORE_REACH_PRECIP_BEST),
@@ -2855,7 +2553,7 @@ def _skill_value(key: str, metrics: dict) -> float | None:
             # 语义上也更干净：阻尼表达"超报换来的那部分技巧是虚的"，而负 ETS
             # 本来就没有技巧可打折。
             v = float(v)
-            if is_v6_family():
+            if True:
                 # D2 只在 v6 生效：v5 分支保留"乘到带符号 ETS"的原行为，
                 # 供归档月报逐位回放（历史分数不可因新版上线而漂移）。
                 if v >= 0.0:
@@ -2868,7 +2566,7 @@ def _skill_value(key: str, metrics: dict) -> float | None:
         v = metrics.get("amt_skill")
         if v is None:
             return None
-        return _soft_skill(float(v)) if is_v5_family() else \
+        return _soft_skill(float(v)) if (SCORE_SCHEME in SKILL_SCHEMES) else \
             max(-1.0, min(1.0, float(v)))
     return None
 
@@ -2924,7 +2622,7 @@ def _skill_mean(parts, metrics: dict, require_key: str | None = None,
 
     num = den = 0.0
     w_map = (PRECIP_SCALE_NORM.get(str(track).lower(), {})
-             if (families is not None and is_v6_family()) else {})
+             if (families is not None and (SCORE_SCHEME in SKILL_SCHEMES)) else {})
     for key, w, *_rest in parts:
         s = _skill_value(key, metrics)
         if s is None:
@@ -3024,7 +2722,7 @@ def skill_display(x):
     这正是"综合分与两维列可逐位复算"的前提；指数映射会破坏该恒等式。
     """
     arr = np.asarray(x, dtype=float)
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         with np.errstate(invalid="ignore"):
             out = 50.0 + float(SCORE_V5_DISPLAY_GAIN) * (arr - 50.0)
         out = np.clip(out, 0.0, 100.0)
@@ -3161,7 +2859,7 @@ def _composite_score(ts: float | None, ps: float | None) -> float | None:
     """
     if ts is None or ps is None:
         return None
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         a = float(SCORE_COMPOSITE_ALPHA)
         return round(a * float(ts) + (1.0 - a) * float(ps), 2)
     return _mean2(ts, ps)
@@ -3182,47 +2880,6 @@ def _shrunk_bucket_sd(sd_b: float, n_models: float, prior_sd: float) -> float:
            if (n + n0) > 0 else prior * prior)
     return max(math.sqrt(max(var, 0.0)),
                prior * float(SCORE_BUCKET_SD_FLOOR_FRAC))
-
-
-def _rank_contributions(ts: float | None, ps: float | None,
-                        mu_t: float, mu_p: float,
-                        alpha: float | None = None,
-                        sd_t: float | None = None,
-                        sd_p: float | None = None,
-                        n_models: float | None = None,
-                        rho_t: float | None = None,
-                        rho_p: float | None = None,
-                        phi: float = 0.0) -> tuple:
-    """单格名次分 R 及其两维分解（`composite_from_z` 的标量包装）。
-
-    与总榜/敏感性链共用 `stats.composite_from_z`：R = t_c + p_c − 50 严格成立；
-    单维存活格不再按 1/α 重归一（另一维贡献固定 50）。
-    """
-    if n_models is not None and float(n_models) < SCORE_BUCKET_MIN_MODELS:
-        return (None, None, None)
-    if ts is None and ps is None:
-        return (None, None, None)
-    a = float(SCORE_COMPOSITE_ALPHA if alpha is None else alpha)
-    prior_t = float(SCORE_COMPOSITE_SD_TEMP)
-    prior_p = float(SCORE_COMPOSITE_SD_PRECIP)
-    sdt = (prior_t if sd_t is None or sd_t <= 1e-9 else float(sd_t))
-    sdp = (prior_p if sd_p is None or sd_p <= 1e-9 else float(sd_p))
-    if n_models is not None:
-        sdt = _shrunk_bucket_sd(sdt, n_models, prior_t)
-        sdp = _shrunk_bucket_sd(sdp, n_models, prior_p)
-    zt = (float("nan") if ts is None
-          else (float(ts) - float(mu_t)) / max(sdt, 1e-6))
-    zp = (float("nan") if ps is None
-          else (float(ps) - float(mu_p)) / max(sdp, 1e-6))
-    got = _stats.composite_from_z(
-        np.array(zt), np.array(zp), alpha=a,
-        rho_t=(1.0 if rho_t is None else float(rho_t)),
-        rho_p=(1.0 if rho_p is None else float(rho_p)),
-        phi=float(phi), scale=float(SCORE_RANK_SCALE),
-        mode=("evidence" if is_v7_family() else "common_shrink"))
-    vals = (got["rank_score"], got["temp_contrib"], got["precip_contrib"])
-    return tuple(None if not np.isfinite(float(v)) else round(float(v), 2)
-                 for v in vals)
 
 
 def _reference_profile(panel: dict, blocks: list[dict],
@@ -3287,41 +2944,6 @@ def _pooled_reliability(values: np.ndarray) -> float:
     return _stats.icc1_reliability(np.asarray(values, dtype=float))
 
 
-def _bucket_rank_rows(items: list[tuple], *,
-                      rho_t: float | None = None,
-                      rho_p: float | None = None) -> dict:
-    """同一桶内的一组 (key, T, P) → {key: (R, t_contrib, p_contrib)}。
-
-    调用唯一实现 `stats.rank_from_scores`（μ/σ 稳健、原始值标准化、两维
-    至少 `SCORE_BUCKET_MIN_MODELS` 家才产生相对名次）。单维存活格（另一维
-    NaN）不再被整体作废，按同一合成式的单维分支给分。
-
-    skill-v8 不走这里：绝对技能分不需要同台家数（1 家也有绝对分），
-    调用方改用 `_bucket_absolute_rows`。
-    """
-    if len(items) < SCORE_BUCKET_MIN_MODELS:
-        return {k: (None, None, None) for k, *_ in items}
-    T = np.array([[np.nan if t is None else float(t)] for _k, t, _p in items])
-    P = np.array([[np.nan if p is None else float(p)] for _k, _t, p in items])
-    got = _stats.rank_from_scores(
-        T, P, alpha=float(SCORE_COMPOSITE_ALPHA),
-        rho_t=rho_t, rho_p=rho_p,
-        min_models=int(SCORE_BUCKET_MIN_MODELS),
-        prior_sd=(float(SCORE_COMPOSITE_SD_TEMP),
-                  float(SCORE_COMPOSITE_SD_PRECIP)),
-        prior_n=float(SCORE_BUCKET_SD_PRIOR_N),
-        floor_frac=float(SCORE_BUCKET_SD_FLOOR_FRAC),
-        winsor_k=float(SCORE_WINSOR_K), scale=float(SCORE_RANK_SCALE),
-        mode=("evidence" if is_v7_family() else "common_shrink"))
-    out: dict = {}
-    for i, (k, *_rest) in enumerate(items):
-        vals = (got["rank_score"][i, 0], got["temp_contrib"][i, 0],
-                got["precip_contrib"][i, 0])
-        out[k] = tuple(None if not np.isfinite(float(v)) else round(float(v), 2)
-                       for v in vals)
-    return out
-
-
 def _bucket_absolute_rows(items: list[tuple]) -> dict:
     """skill-v8 的分榜合成：{key: (C, t_c, p_c, basis)}，**不依赖同台家数**。
 
@@ -3369,7 +2991,7 @@ def temp_score(t: dict, absent_families: set[str] | None = None) -> float | None
             return None
         q = _weighted_penalty(((_q_mbe(t), 0.60), (_q_slope(t), 0.40)))
         return float(50.0 + 50.0 * (s - SCORE_PENALTY_LAMBDA_TEMP * q))
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         # 对称化（发现 15）：温度维不再有 MBE/slope 扣分预算，与降水维
         # （BIAS 只披露）对称。MBE/slope 仍作为属性列随行披露。
         # 证据族门（2026-11 B4）：族在源级可用、本格缺 → 半截证据判缺测；
@@ -3541,7 +3163,7 @@ def precip_score(p: dict, absent_families: set[str] | None = None,
         q = _q_fbias(p)
         return float(50.0 + 50.0 * (
             s - SCORE_PENALTY_LAMBDA_PRECIP * (0.0 if q is None else q)))
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         # P1-4：BIAS 是 POD/(1−FAR) 的恒等式函数，与 ETS 同源；再扣一次
         # 是重复计罚，且 |log₂BIAS|/3 在实际区间几乎全员同罚、无区分度。
         # BIAS 与 CI 保留为披露列，不再占降水分预算。
@@ -4766,26 +4388,6 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     score_scheme_cfg = str(eval_cfg.get(
         "score_scheme", DEFAULT_EVAL.get("score_scheme", "skill-v3")))
     apply_score_scheme(score_scheme_cfg)
-    apply_score_skill_k(eval_cfg.get(
-        "score_skill_k", DEFAULT_EVAL.get("score_skill_k", 1.535)))
-    apply_score_amt_floors(
-        eval_cfg.get("score_amt_floor_hourly_mm",
-                     DEFAULT_EVAL.get("score_amt_floor_hourly_mm")),
-        eval_cfg.get("score_amt_floor_daily_mm",
-                     DEFAULT_EVAL.get("score_amt_floor_daily_mm")))
-    apply_score_penalty_lambdas(
-        eval_cfg.get("score_penalty_lambda_temp",
-                     DEFAULT_EVAL.get("score_penalty_lambda_temp")),
-        eval_cfg.get("score_penalty_lambda_precip",
-                     DEFAULT_EVAL.get("score_penalty_lambda_precip")))
-    apply_score_composite_params(
-        eval_cfg.get("score_composite_alpha"),
-        eval_cfg.get("score_composite_sd_temp"),
-        eval_cfg.get("score_composite_sd_precip"),
-        eval_cfg.get("score_rank_scale"),
-        eval_cfg.get("score_skill_tau"),
-        eval_cfg.get("score_v5_display_gain"),
-        eval_cfg.get("score_lead_weights"))
     apply_score_v9_params(
         eval_cfg.get("score_v9_min_coverage",
                      DEFAULT_EVAL.get("score_v9_min_coverage")),
@@ -4795,29 +4397,6 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                      DEFAULT_EVAL.get("score_v9_occ_weight")),
         eval_cfg.get("score_v9_amt_weight",
                      DEFAULT_EVAL.get("score_v9_amt_weight")))
-    apply_score_freq_damping(
-        eval_cfg.get("score_freq_damp_gamma",
-                     DEFAULT_EVAL.get("score_freq_damp_gamma")),
-        eval_cfg.get("score_freq_damp_tol",
-                     DEFAULT_EVAL.get("score_freq_damp_tol")))
-    # D4：R 的冻结尺度。config 给了就用（月报/归档回放必须与主榜同尺）；
-    # 没给则置空 → 走当期池标准化（旧行为），报告的 meta 会标明未冻结。
-    apply_frozen_rank_scale(eval_cfg.get("score_rank_frozen_scale"))
-    # skill-v6 D1 的湿域信度收缩系数（0 = 关闭）
-    apply_score_amt_wet_shrink(
-        eval_cfg.get("score_amt_wet_shrink_k",
-                     DEFAULT_EVAL.get("score_amt_wet_shrink_k")))
-    apply_score_ref_params(
-        eval_cfg.get("score_ref_mode"),
-        eval_cfg.get("score_ref_smooth_days"))
-    apply_score_reliability(
-        eval_cfg.get("score_reliability_weighting"),
-        eval_cfg.get("score_reliability_min"),
-        eval_cfg.get("score_winsor_k", DEFAULT_EVAL.get("score_winsor_k")),
-        eval_cfg.get("score_reliability_exit",
-                     DEFAULT_EVAL.get("score_reliability_exit")),
-        eval_cfg.get("score_publish_min_evidence",
-                     DEFAULT_EVAL.get("score_publish_min_evidence")))
     require_complete = bool(eval_cfg.get("require_complete_snapshots", True))
     # 封存时点门槛（审查 P1-4）：默认开——"预报必须在实况之前封存"不该只是口号。
     # 关掉它可退回旧口径做对照，两份报告的差就是这一个开关的代价。
@@ -4830,7 +4409,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                                DEFAULT_EVAL.get("score_ref_min_days", 5)))
     ref_index = _build_reference_index(
         station_ids, obs_maps, window_days=ref_window, min_days=ref_min,
-        mode=(SCORE_REF_MODE if is_v5_family() else "target"),
+        mode="fixed_trailing",
         daily_min_hours=int(daily_min_hours))
     excluded_incomplete = _count_incomplete(snapshots)
     collect_stats: dict = {}
@@ -4990,7 +4569,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 amt_floor=SCORE_AMT_FLOOR_HOURLY, grade_kind="1h")
             # P3（skill-v6）：强降水专项卡**随行披露**，不进任何分数。
             # 只在 v6 发布：v5 归档回放不新增字段（历史快照保持原样）。
-            if is_v6_family():
+            if True:
                 cell_h["heavy_rain"] = heavy_rain_card(ro, rf, "1h", min_sample)
             precip_hourly_score[m][f"{b}d"] = cell_h
 
@@ -5015,7 +4594,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             cell_d = _precip_score_cell(
                 ro, rf, thr_daily, min_sample, ne_r, gb_daily,
                 amt_floor=SCORE_AMT_FLOOR_DAILY, grade_kind="24h")
-            if is_v6_family():
+            if True:
                 cell_d["heavy_rain"] = heavy_rain_card(ro, rf, "24h",
                                                        min_sample)
             precip_score_daily[m][f"{off}d"] = cell_d
@@ -5223,95 +4802,11 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         leaderboards[name] = rows
     for name, win in resolution_out["windows"].items():
         difficulty_window[name] = win
-    # 分时效子榜 / 综合天榜沿用全窗口桶分（描述性视图），但**只有拿到正式
-    # 分块资格的源才显示分数**——否则 7 天新源会在子榜上重新出现"未经难度
-    # 对齐的排名"，与单榜纪律矛盾。
-    gate_info = resolution_out.get("gate_info") or {}
-    for key, rows in list(leaderboards.items()):
-        if key in _BOARD_ORDER:
-            continue
-        board = key.split(":", 1)[0]
-        gate = gate_info.get(board) or {}
-        changed = False
-        for r in rows:
-            g = gate.get(r["model"]) or {}
-            if g and not g.get("qualified"):
-                # 只撤掉**综合分**（正式名次/CI 的宾语）；温度/降水分与分半
-                # 视图仍是描述性诊断，保留可见——"样本积累中"标注的是综合
-                # 结论尚未成立，不是"这一维没有数字"。
-                r["qualified"] = False
-                r["score"] = None
-                r["evidence_note"] = g.get("note") or "样本积累中"
-                r["evidence_short"] = g.get("short") or r["evidence_note"]
-                changed = True
-        if changed:
-            leaderboards[key] = _rank_rows(rows, keys=("score",))
     # skill-v9：分时效榜也由 proper-loss 重新发布。主榜已在
     # `_resolution_boards_blocks` 内覆盖；这里覆盖 "hourly:Nd/daily:Nd/all:Nd"。
-    v11_out_lb = resolution_out.get("v11")
-    if v11_out_lb:
-        for key in list(leaderboards):
-            if key in _BOARD_ORDER:
-                continue
-            board = v11_out_lb["lead_boards"].get(key)
-            if not board:
-                continue
-            for r in leaderboards[key]:
-                s = board.get(r.get("model")) or {}
-                if not s:
-                    continue
-                no_data = (s.get("coverage") is not None
-                           and float(s.get("coverage") or 0) <= 0)
-                r["score"] = None if no_data else s.get("score")
-                r["score_raw"] = s.get("score")
-                r["temp_score"] = s.get("temp_score")
-                r["precip_score"] = s.get("precip_score")
-                r["temp_score_raw"] = s.get("temp_score")
-                r["precip_score_raw"] = s.get("precip_score")
-                r["coverage"] = s.get("coverage")
-                r["coverage_temp"] = s.get("coverage_temp")
-                r["coverage_precip"] = s.get("coverage_precip")
-                r["qualified"] = (not no_data) and s.get("score") is not None
-                if no_data:
-                    r["temp_score"] = None
-                    r["precip_score"] = None
-                    r["temp_score_raw"] = None
-                    r["precip_score_raw"] = None
-            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
-    v10_out_lb = resolution_out.get("v10")
-    if v10_out_lb:
-        for key in list(leaderboards):
-            if key in _BOARD_ORDER:
-                continue
-            board = v10_out_lb["lead_boards"].get(key)
-            if not board:
-                continue
-            for r in leaderboards[key]:
-                s = board.get(r.get("model")) or {}
-                if not s:
-                    continue
-                r["score"] = s.get("score")
-                r["score_raw"] = s.get("score")
-                r["temp_score"] = s.get("temp_score")
-                r["precip_score"] = s.get("precip_score")
-                r["temp_score_raw"] = s.get("temp_score")
-                r["precip_score_raw"] = s.get("precip_score")
-                r["qualified"] = s.get("score") is not None
-            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
+    v13_out = resolution_out.get("v13")
     v9_out = resolution_out.get("v9")
-    v10_out = resolution_out.get("v10")
-    v11_out = resolution_out.get("v11")
-    v12_out = resolution_out.get("v12")
-    if v12_out:
-        for key in list(leaderboards):
-            if key in _BOARD_ORDER:
-                continue
-            board = v12_out.get("lead_boards", {}).get(key)
-            if not board:
-                continue
-            _overlay_v12_rows(leaderboards[key], board)
-            leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
-    if v9_out and not v10_out_lb and not v11_out:
+    if v9_out:
         _v9_meta = v9_out.get("meta") or {}
         _v9_min_cov = float(_v9_meta.get("min_coverage") or 0.10)
         _v9_min_ev = int(_v9_meta.get("min_events") or 30)
@@ -5340,18 +4835,6 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     # v7：页面披露必须与**实际零权重**的桶一致。v6 的页面列表来自分时效榜的
     # 聚合 ETS，面板门用的是逐格 ETS 占比——两处口径不同会让读者看到
     # "5d~8d 也有降水贡献、为什么权重是 0"的矛盾。v7 统一取面板门的逐桶结果。
-    if (is_v7_family() or is_v8_family()) and not is_v9_family():
-        _rd = resolution_out.get("rank_diagnostics") or {}
-        for _track in ("hourly", "daily"):
-            _days = sorted({
-                int(b["day"]) for b in
-                ((_rd.get(_track) or {}).get("buckets") or [])
-                if b.get("no_skill_precip")})
-            if _days:
-                rain_no_skill[_track] = [f"{d}d" for d in _days]
-            else:
-                rain_no_skill.pop(_track, None)
-
     # skill-v7：发布口径的逐行证据构成（both / temp_only / precip_only / none）。
     # 页面用它回答"这张综合分到底由哪些维撑起来"，而不是让读者从两列小数猜。
     basis_counts: dict[str, int] = {}
@@ -5385,12 +4868,12 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     logger.info("权重敏感性（分块面板）用时 %.1fs",
                 _time.perf_counter() - _t_ws)
     _ws_parts = ((TEMP_SKILL_PARTS, PRECIP_SKILL_PARTS)
-                 if SCORE_SCHEME in SKILL_SCHEMES or is_v5_family()
+                 if SCORE_SCHEME in SKILL_SCHEMES or (SCORE_SCHEME in SKILL_SCHEMES)
                  else (TEMP_SCORE_PARTS, PRECIP_SCORE_PARTS))
     # lead 权重方案敏感性（发现 10）：当前 / 等权 / 只到 7d。与点估计同一张
     # 设计、同一批列、同一个 rank_score 矩阵，只改格子权重。
     lead_schemes: list[dict] = []
-    if is_v5_family() and all_win:
+    if (SCORE_SCHEME in SKILL_SCHEMES) and all_win:
         lead_schemes = _lead_weight_sensitivity(
             models, resolution_out["scores"]["all"],
             resolution_out["weights"].get("all"),
@@ -5436,48 +4919,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     score_trend = _score_trend(models, track_sources,
                                hourly_lead_days, daily_max_offset,
                                daily_track_weight=daily_track_weight)
-    if v12_out:
-        score_trend = v12_out["trend"]
-        # v12 的 α 敏感性：T/P 两列已经内含各自的覆盖（缺报=50），
-        # 直接按 α 重新凸混合即可，不需要重跑桥接/阈值权重。
-        _v12_rows = [(m, r) for m, r in (v12_out["boards"].get("all") or {}).items()
-                     if r.get("qualified") and r.get("score") is not None]
-        _macro = []
-        _alpha_rows = []
-        for _a in (0.3, 0.5, 0.7):
-            cand = []
-            for _m, _r in _v12_rows:
-                _t, _p = _r.get("temp_score"), _r.get("precip_score")
-                if _t is None or _p is None:
-                    continue
-                cand.append((_r["score"] if _a == 0.5 else
-                             (_a * _t + (1.0 - _a) * _p), _m))
-            if not cand:
-                continue
-            cand.sort(key=lambda x: -x[0])
-            _top = [{"model": m, "score": round(float(s), 2)}
-                    for s, m in cand[:5]]
-            _alpha_rows.append({"alpha": _a, "top": _top})
-            _macro.append({"alpha": _a, "model": cand[0][1],
-                           "score": round(float(cand[0][0]), 2)})
-        weight_sensitivity = {
-            "runs": 0, "n_parts": 2,
-            "macro_weight_range": [0.3, 0.7],
-            "champions": [], "macro_champions": _macro,
-            "lead_weight_shares": {}, "lead_schemes": [],
-            "alpha_sensitivity": _alpha_rows,
-            "scheme": "skill-v12",
-            "note": ("v12 的 α 敏感性由同一份温度/降水分与各自覆盖重算；"
-                     "lead 半衰期/全时效窗口/护栏的敏感性见 SCORING.md §17.7 "
-                     "与审计脚本（不把旧 rank_score 的扰动混进来）。"),
-        }
-    elif v11_out:
-        score_trend = v11_out["trend"]
-    elif v10_out:
-        # v10 的趋势/迷你线必须与 PQS 分时效榜同源，不能继续画旧技能分。
-        score_trend = v10_out["trend"]
+    if v13_out is not None:
+        score_trend = v13_out["trend"]
     elif v9_out:
-        # v9 的趋势图与 v9 分时效榜同源，不能继续画 v8 的桶分。
         score_trend = v9_out["trend"]
 
     # 按天样本来源构成（P5/P6）：逐格明细（分模型分日偏移）进
@@ -5516,14 +4960,6 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_scheme": SCORE_SCHEME,
             # skill-v9：proper-loss 口径的完整定义（权重/阈值/参照/证据门）
             "score_v9": (v9_out.get("meta") if v9_out else None),
-            # skill-v10：PQS 口径的完整定义（冻结 τ²/阈值权重/bootstrap/A7 自检）。
-            # 页面与 eval_all.json 必须从同一份 meta 复算，不能去读当前进程全局尺。
-            "score_v10": (v10_out.get("meta") if v10_out else None),
-            # skill-v11：CFU 单榜口径（无基线、无负分、覆盖/条件效用可分解）。
-            "score_v11": (v11_out.get("meta") if v11_out else None),
-            # skill-v12：AFS 同台公平实力分（50=气候态、晚接入桥接、降水护栏）。
-            "score_v12": ((resolution_out.get("v12") or {}).get("meta")
-                          if isinstance(resolution_out, dict) else None),
             # skill-v13：单榜实力分 Q（参照链/阈值权重/收缩/并列纪律全部披露）。
             "score_v13": ((resolution_out.get("v13") or {}).get("meta")
                           if isinstance(resolution_out, dict) else None),
@@ -5536,8 +4972,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_ref_min_days": int(ref_min),
             # 参照是共同标尺：模式与平滑窗必须可复核；固定气候态不再有
             # "跨站收缩先验"这个参与缓存却不参与计算的死参数（2026-11）。
-            "score_ref_mode": (SCORE_REF_MODE if is_v5_family()
-                               else "target"),
+            "score_ref_mode": "fixed_trailing",
             "score_ref_smooth_days": int(SCORE_REF_SMOOTH_DAYS),
             "score_reliability_exit": float(SCORE_RELIABILITY_EXIT),
             # 日历天分桶的**真实 lead 小时**分布（P10/P50/P90）：同一天桶内部的
@@ -5557,71 +4992,31 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_skill_penalties": {
                 "temp": {"mbe_share": 0.60, "slope_share": 0.40,
                          # skill-v5：MBE/slope 退出扣分预算（只披露），与降水对称
-                         "lambda": (0.0 if is_v5_family()
+                         "lambda": (0.0 if (SCORE_SCHEME in SKILL_SCHEMES)
                                     else float(SCORE_PENALTY_LAMBDA_TEMP)),
-                         "max_points": (0.0 if is_v5_family()
+                         "max_points": (0.0 if (SCORE_SCHEME in SKILL_SCHEMES)
                                         else round(50.0 * SCORE_PENALTY_LAMBDA_TEMP, 2))},
                 # skill-v5：BIAS 是列联表恒等式，退出扣分预算（只披露）。
                 "precip": {"bias_share": 1.0,
-                           "lambda": (0.0 if is_v5_family()
+                           "lambda": (0.0 if (SCORE_SCHEME in SKILL_SCHEMES)
                                       else float(SCORE_PENALTY_LAMBDA_PRECIP)),
-                           "max_points": (0.0 if is_v5_family()
+                           "max_points": (0.0 if (SCORE_SCHEME in SKILL_SCHEMES)
                                           else round(50.0 * SCORE_PENALTY_LAMBDA_PRECIP, 2))},
             },
             "score_amt_floors": {
                 "hourly_mm": float(SCORE_AMT_FLOOR_HOURLY),
                 "daily_mm": float(SCORE_AMT_FLOOR_DAILY),
             },
-            # 锚点语义：50 不是“及格线”，也不是单一物理量；按维度分别写清。
+            # 锚点语义：50 是“打平参照链/参照”，不是及格线或同台平均。
             "score_skill_anchors": {
-                "temp": (
-                    "100=对观测零误差；50=误差恰好 σ_T=2°C；"
-                    "0=误差趋于无穷（效用→0，但永不为负）"
-                    if is_v11_family() else
-                    "0=打平或差于冻结 CLIPER 基线（τ² 由观测池化拟合、"
-                    "与参评源无关；E_T>1 折到 0）；50=误差减半；100=零误差"
-                    if is_v10_family() else
-                    "50=与固定日历气候态打平（同一（站, 有效时刻）对所有源、"
-                    "所有起报日共用；参照难度与 lead 无关）；100=正向技能完美"
-                    if is_v5_family() else
-                    "50=与 15 天气候参照打平；100=正向技能完美且校准不差于参照"),
-                "precip": (
-                    "100=逐阈值全对；50=无信息（恒晴/恒雨/随机）；"
-                    "0=完全反着报；缺报按 0 效用计入"
-                    if is_v11_family() else
-                    "50=与永远报晴逐位等价（U=0，归一后中线）；"
-                    "100=完美（h=事件数、fa=0）；0=全部空报零命中"
-                    if is_v10_family() else
-                    "50=ETS 0（同边际随机）；BIAS 只披露、不扣分"
-                    if is_v5_family() else
-                    "50=ETS 0（同边际随机）且 BIAS=1；"
-                    "永远报零雨因 BIAS=0 会低于 50"),
-                "composite": (
-                    "100=两维都完美；50=两维都半效用；0=完全没交付。"
-                    "CFU = 100·[α·U_T+(1−α)·U_P] ∈ [0,100]，无免费基线、无负分"
-                    if is_v11_family() else
-                    "0=两维都打到下限；100=两维完美；α=0.5 时"
-                    "\"温度打平 CLIPER + 降水与永远报晴等价\" = 50。"
-                    "PQS = 100·[α·max(0,1−E_T)+(1−α)·(1+U)/2] ∈ [0,100]，无负分"
-                    if is_v10_family() else
-                    "50=两维都打平固定日历气候参照；100=完美。综合分是绝对"
-                    "技能分 50+α(T−50)+(1−α)(P−50)，不是同台平均"
-                    if is_v8_family() else
-                    "50=两维均打平同类参照的技能综合分 S（绝对尺度）"
-                    if is_v5_family() else
-                    "50=两维各半的组合零点，不对应单一预报"),
-                "rank": (
-                    "名次 = CFU 降序；分差=效用点差，"
-                    "100−CFU=剩余未交付效用；分项与覆盖只作列，不另立榜"
-                    if is_v11_family() else
-                    "名次 = PQS 降序；50 才是两维免费基线的组合零点，"
-                    "0 是\"比免费基线还差\"的地板"
-                    if is_v10_family() else
-                    "名次 = 综合分降序；50 是气候参照，不再表示同台平均"
-                    if is_v8_family() else
-                    "50=本档同台平均水平；σ/τ 冻结后，温度与降水按 α 贡献"
-                    "名次方差"
-                    if is_v5_family() else None),
+                "temp": ("50=误差打平气候态/持续性参照链；100=零误差；"
+                         "低于 50=不如参照"),
+                "precip": ("50=晴雨 Brier 打平气候概率参照；100=逐阈值全对；"
+                           "低于 50=不如参照"),
+                "composite": ("50=两维都打平各自参照；100=两维完美；"
+                              "v9 以损失削减率计，v13 以逐案例技能计"),
+                "rank": ("名次按发布分降序；v13 的覆盖只进实用下界不进实力；"
+                         "v9 的两维必须齐备才发布综合名次"),
             },
             # skill-v5 双综合分定义与冻结参数：S 用于 §02 绝对曲线，R 用于
             # 总榜/分时效榜名次；两者不可互相替代（AX3 一号一义）。
@@ -5634,10 +5029,10 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 "rank": {
                     "definition": (
                         "C = 50 + α(T−50) + (1−α)(P−50)；T/P 为 0~100 绝对技能分"
-                        if is_v8_family() else
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else
                         ("50 + scale·(α·√ρ_K,T·z_T + (1−α)·√ρ_K,P·z_P)；"
                          "z_i=(X_i−μ_i)/σ_i（原始 X，Winsor 只进 μ/σ）"
-                         if is_v7_family() else
+                         if False else
                          "50 + scale·√ρ_c·(α·z_T + (1−α)·z_P)/σ_d；"
                          "z_i=(X_i−μ_i)/σ_i（原始 X，Winsor 只进 μ/σ）")),
                     "scale_definition": (
@@ -5645,56 +5040,56 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                         "C 的 1 分 = 该技能量表的 1 个百分点。聚合层用分块"
                         "双向加法模型扣掉（块 × 天桶）难度，再用经验贝叶斯按"
                         "块数 × 目标覆盖份额 q 向面板均值收缩。"
-                        if is_v8_family() else
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else
                         ("μ_i/σ_i = 该列两维齐备同台家数的稳健中心/"
                          "尺度（中位数±k·1.4826·MAD 截断后求均值与 sd，"
                          "再向长期尺度收缩并设下限）；"
                          + ("ρ_K = K·ρ(1)/(1+(K−1)·ρ(1))，"
                             "K 为该桶实际可用的 7 天块数"
-                            if is_v7_family() else
+                            if False else
                             "σ_d = sqrt(α²+(1−α)²+2α(1−α)φ)；"
                             "ρ_c = 加权合成的信度（由逐维 ρ 与 φ 合成）"))),
-                    "sd_temp": (None if is_v8_family()
+                    "sd_temp": (None if (SCORE_SCHEME in SKILL_SCHEMES)
                                 else float(SCORE_COMPOSITE_SD_TEMP)),
-                    "sd_precip": (None if is_v8_family()
+                    "sd_precip": (None if (SCORE_SCHEME in SKILL_SCHEMES)
                                   else float(SCORE_COMPOSITE_SD_PRECIP)),
-                    "sd_prior_n": (None if is_v8_family()
+                    "sd_prior_n": (None if (SCORE_SCHEME in SKILL_SCHEMES)
                                    else float(SCORE_BUCKET_SD_PRIOR_N)),
-                    "sd_floor_frac": (None if is_v8_family()
+                    "sd_floor_frac": (None if (SCORE_SCHEME in SKILL_SCHEMES)
                                       else float(SCORE_BUCKET_SD_FLOOR_FRAC)),
-                    "min_models_per_bucket": (1 if is_v8_family()
+                    "min_models_per_bucket": (1 if (SCORE_SCHEME in SKILL_SCHEMES)
                                               else int(SCORE_BUCKET_MIN_MODELS)),
-                    "winsor_k": (None if is_v8_family()
+                    "winsor_k": (None if (SCORE_SCHEME in SKILL_SCHEMES)
                                  else float(SCORE_WINSOR_K)),
                     "alpha_weighting": (
                         "Var(t_c):Var(p_c) = α²σ_T² : (1−α)²σ_P²，"
                         "σ 是绝对技能分的跨源真实离散度。α 是价值权重，"
                         "实际话语权由两维的真实差距决定——差距小的维不该被"
                         "标准化放大成同等话语权"
-                        if is_v8_family() else
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else
                         ("Var(t_c):Var(p_c) = α²·ρ_K,T : (1−α)²·ρ_K,P"
                          "（价值权重与证据权重分开披露）"
-                         if is_v7_family() else
+                         if False else
                          "Var(t_c):Var(p_c) = α²:(1−α)²，"
                          "与 ρ 无关（α 是价值权重，不是最优预测权重）")),
-                    "composite_mode": ("absolute_skill" if is_v8_family() else
-                                       ("evidence_weighted" if is_v7_family()
+                    "composite_mode": ("absolute_skill" if (SCORE_SCHEME in SKILL_SCHEMES) else
+                                       ("evidence_weighted" if False
                                         else "common_shrink")),
                     "reliability": {
                         "estimator": (
                             "ICC(1)/ICC(K) 仍发布，但**只作描述**，不进入点估计；"
                             "聚合可靠性由分块经验贝叶斯收缩承担"
-                            if is_v8_family() else
+                            if (SCORE_SCHEME in SKILL_SCHEMES) else
                             ("ICC(1)：X=μ+a_m+β_k+e，剥掉块效应后 "
-                             "σ²_a/(σ²_a+σ²_e)" if not is_v7_family()
+                             "σ²_a/(σ²_a+σ²_e)" if not False
                              else "ICC(1) → ICC(K)（Spearman-Brown）；"
                                   "打分权重用 √ICC(K)")),
                         "min_rho": float(SCORE_RELIABILITY_MIN),
                         "exit_rho": float(SCORE_RELIABILITY_EXIT),
                         "impute": "不可估 → 该维可估桶 ρ 中位数 → ρ_exit（不是 1.0）",
                         "gate_basis": ("data_availability_absolute"
-                                       if is_v8_family() else
-                                       ("aggregate_icc_k" if is_v7_family()
+                                       if (SCORE_SCHEME in SKILL_SCHEMES) else
+                                       ("aggregate_icc_k" if False
                                         else "icc1")),
                     },
                     "evidence_gate": (
@@ -5703,29 +5098,29 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                         "聚合层按块数 × 目标覆盖份额 q 做 EB 收缩；发布层"
                         "某维证据份额 < publish_min_evidence 输出 null（—）。"
                         "综合分只在两维都发布时参与排名"
-                        if is_v8_family() else
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else
                         ("按（轨道 × 天桶）判定：聚合信度 ICC(K) 连续加权 "
                          "w=√ρ_K；no-skill 桶（|ETS|≤0.05 占比>60%）w=0；"
                          "发布层证据份额 < publish_min_evidence 的维输出 null（—）"
-                         if is_v7_family() else
+                         if False else
                          "按（轨道 × 天桶）判定：ρ_i,d < exit_rho 或该桶 "
                          "|ETS|≤0.05 的格子占比 >60% ⇒ 该维在该天桶退出 R；"
                          "单维存活格按 R=50+scale·√ρ_i·z_i 发布，另一维贡献=50")),
-                    "coverage_shrink": bool(is_v8_family()),
+                    "coverage_shrink": bool((SCORE_SCHEME in SKILL_SCHEMES)),
                     "publish_min_evidence": float(SCORE_PUBLISH_MIN_EVIDENCE),
-                    "scale": (1.0 if is_v8_family()
+                    "scale": (1.0 if (SCORE_SCHEME in SKILL_SCHEMES)
                               else float(SCORE_RANK_SCALE)),
                     # D4（skill-v6）：R 的尺度是否**冻结**到标定期。
                     # 只有冻结时，"加入/删除一个源不改幸存者名次"才成立；
                     # 未冻结时页面必须标注"名次随参评池变化"。
-                    "scale_frozen": (False if is_v8_family()
+                    "scale_frozen": (False if (SCORE_SCHEME in SKILL_SCHEMES)
                                      else bool(SCORE_RANK_FROZEN_SCALE)),
                     "scale_frozen_note": (
                         "skill-v8 不使用 z 分归一化，因此没有可冻结的 μ/σ/φ；"
                         "综合分直接是绝对技能分。难度基线 β 与 EB 的 τ²/σ² 仍"
                         "按当期面板估计，这是分层模型本身的池依赖，不是名次尺"
                         "随参评集合漂移。"
-                        if is_v8_family() else
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else
                         ("μ/σ/φ 取自标定期，z 分归一化这一层与当期参评池无关："
                          "增删源不改变任何幸存者的 z 分。注意难度基线 β 与 "
                          "EB 的 τ²/σ² 仍按当期面板估计，因此分数可能有小幅位移，"
@@ -5778,7 +5173,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             # 只在**未冻结**时发布：已冻结的构建里这些数就是冻结值本身，
             # 再发一遍会让读者误以为它们是从当期数据估出来的。
             "rank_scale_diagnostics": (
-                None if (SCORE_RANK_FROZEN_SCALE or is_v8_family()) else
+                None if (SCORE_RANK_FROZEN_SCALE or (SCORE_SCHEME in SKILL_SCHEMES)) else
                 {track: ((resolution_out.get("rank_diagnostics") or {})
                          .get(track, {}).get("column_scale"))
                  for track in TRACKS}),
@@ -6292,7 +5687,7 @@ def _weight_sensitivity_champions_panel(
             t_sub[i, :, :] = np.nan
             p_sub[i, :, :] = np.nan
     # skill-v8：绝对技能分不做桶内标准化；敏感性链直接重算 αT+(1−α)P。
-    _rank_normalize = is_v5_family() and not is_v8_family()
+    _rank_normalize = False
     # A1.4：敏感性链传入**基线池化 ρ**（扰动的是权重不是数据，ρ 的变化是二阶）
     rho_t_base = rho_p_base = None
     if _rank_normalize:
@@ -6311,7 +5706,7 @@ def _weight_sensitivity_champions_panel(
             rho_p_base = float(SCORE_RELIABILITY_EXIT)
     # v7：敏感性链与正式榜同式——把基线 ICC(1) 换算成 K 块的聚合信度，
     # 再用 √ρ_K 作证据权重（K 由调用方传入的 7 天块数，而不是列数）。
-    if is_v7_family() and _rank_normalize:
+    if False and _rank_normalize:
         _k_sens = int(n_blocks or t_sub.shape[1] or 1)
         rho_t_base = _stats.aggregate_reliability(rho_t_base, _k_sens)
         rho_p_base = _stats.aggregate_reliability(rho_p_base, _k_sens)
@@ -6338,12 +5733,12 @@ def _weight_sensitivity_champions_panel(
             rank_normalize=_rank_normalize,
             rho_t=rho_t_base, rho_p=rho_p_base,
             weight_t=w_t_sens, weight_p=w_p_sens, mode=_rank_mode,
-            raw_score=is_v8_family())
+            raw_score=(SCORE_SCHEME in SKILL_SCHEMES))
         if got is not None:
             score = got["score"]
             if _rank_normalize:
                 score = float(50.0 + float(SCORE_RANK_SCALE) * score)
-            elif is_v8_family():
+            elif (SCORE_SCHEME in SKILL_SCHEMES):
                 pass      # 已经是 0~100 的绝对技能综合分
             elif SCORE_SCHEME in SKILL_SCHEMES:
                 score = float(50.0 + 50.0 * score)
@@ -6773,14 +6168,14 @@ def _track_lead_boards(models, track: str, src: dict, days: int) -> dict[str, li
         # skill-v5：同一桶内的分数先做桶内标准化（R），名次由 R 决定；
         # 绝对技能分 S 仍以 temp_skill/precip_skill 随行发布，供 §02 对照。
         # skill-v8：直接给出绝对综合分 C（50=气候参照），同台家数不再是前提。
-        if is_v8_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             rank_map = _bucket_absolute_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
         else:
             rank_map = (_bucket_rank_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
-                        if is_v5_family() else None)
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else None)
         rows = []
         for m, t, p, ts, ps in cells:
-            if rank_map is not None and is_v8_family():
+            if rank_map is not None and (SCORE_SCHEME in SKILL_SCHEMES):
                 score, tc, pc, basis = rank_map[m]
                 qualified = bool(score is not None and basis == "both")
                 extra = {"qualified": qualified, "temp_skill": ts,
@@ -6878,16 +6273,16 @@ def _combined_day_boards(models, track_sources, days: int,
             p_row["n"] = (p_d.get("n") or 0)
             cells.append((m, t_row, p_row, t_s, p_s,
                           _track_mean(comp_h, comp_d, daily_track_weight)))
-        if is_v8_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             rank_map = _bucket_absolute_rows([(m, t_s, p_s)
                                               for m, _tr, _pr, t_s, p_s, _c in cells])
         else:
             rank_map = (_bucket_rank_rows([(m, t_s, p_s)
                                            for m, _tr, _pr, t_s, p_s, _c in cells])
-                        if is_v5_family() else None)
+                        if (SCORE_SCHEME in SKILL_SCHEMES) else None)
         rows = []
         for m, t_row, p_row, t_s, p_s, comp in cells:
-            if rank_map is not None and is_v8_family():
+            if rank_map is not None and (SCORE_SCHEME in SKILL_SCHEMES):
                 score, tc, pc, basis = rank_map[m]
                 extra = {"score": score, "temp_score": tc, "precip_score": pc,
                          "temp_skill": t_s, "precip_skill": p_s,
@@ -7156,8 +6551,9 @@ def _block_source_digest() -> str | None:
 
     funcs = (
         temp_metrics, precip_binary_metrics, precip_amount_metrics,
-        _precip_score_cell, _v9_precip_stats, _precip_ref_arrays, _weighted_score, _skill_mean, _weighted_skill,
-        _soft_skill, _skill_value, _rank_contributions,
+        _precip_score_cell, _v9_precip_stats, _precip_ref_arrays,
+        _weighted_score, _skill_mean, _weighted_skill,
+        _soft_skill, _skill_value,
         _q_mbe, _q_slope, _q_fbias, _weighted_penalty,
         _ref_stats, _temp_reference_stats, _anomaly_corr,
         _ReferenceIndex,
@@ -7463,7 +6859,7 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
     if ref_index is None:
         ref_index = _build_reference_index(
             station_ids, obs_maps,
-            mode=(SCORE_REF_MODE if is_v5_family() else "target"))
+            mode=(SCORE_REF_MODE if (SCORE_SCHEME in SKILL_SCHEMES) else "target"))
     model_set = set(models)
     day_map: dict[str, str] = {}
     for b in blocks:
@@ -7864,7 +7260,7 @@ def _panel_matrices(models: list[str], panel: dict, blocks: list[dict],
                     v = vals.get(key)
                     if v is not None:
                         mats[key][mi, col] = v
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         mats = _attach_rank_matrices(mats, n_blocks=K, days=days, track=track)
     return mats
 
@@ -7953,7 +7349,7 @@ def _attach_rank_matrices(mats: dict[str, np.ndarray],
                                                    SCORE_RELIABILITY_EXIT)
     C = T.shape[1]
     # v7：Spearman-Brown 聚合信度 + 每个天桶真正可用的重复块数。
-    if is_v7_family():
+    if False:
         k_t_day = _bucket_repeat_counts(T, K, D)
         k_p_day = _bucket_repeat_counts(P, K, D)
         agg_t_day = np.array([
@@ -7984,7 +7380,7 @@ def _attach_rank_matrices(mats: dict[str, np.ndarray],
         ets = np.asarray(ets, dtype=float)
         for d in range(D):
             vals = ets[:, [k * D + d for k in range(K)]]
-            if is_v7_family():
+            if False:
                 # v7：判据的决策单位必须是**桶级聚合估计**，不是单格。
                 # 一个 7 天块里的单格 ETS 在旱季经常是 0（事件太少），
                 # 但把同一源的 K 个块聚合后，日桶 5~7 的中位 ETS 仍有
@@ -8005,7 +7401,7 @@ def _attach_rank_matrices(mats: dict[str, np.ndarray],
     # 上算，μ/σ/φ/ρ 都不再进入点估计。ρ 仍计算并发布，只作"这份证据有多稳"
     # 的描述，不参与打分——把测量精度和成绩混成一个乘数正是 v5-v7 的可解释性
     # 债务。聚合层的可靠性由分块 EB 收缩承担（见 _resolution_boards_blocks）。
-    if is_v8_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         active_t = np.isfinite(T)
         active_p = np.isfinite(P) & ~np.broadcast_to(no_skill_col[None, :], P.shape)
         got8 = _stats.composite_from_skill(
@@ -8052,7 +7448,7 @@ def _attach_rank_matrices(mats: dict[str, np.ndarray],
     else:
         rho_t = np.ones(C)
         rho_p = np.ones(C)
-    if is_v7_family():
+    if False:
         # 证据权重：w_d = √ρ_K,d。no-skill 桶的降水证据物理上为零 → w=0。
         w_t = (np.sqrt(np.clip(rel_t_col, 0.0, 1.0))
                if SCORE_RELIABILITY_WEIGHTING else np.ones(C))
@@ -8078,7 +7474,7 @@ def _attach_rank_matrices(mats: dict[str, np.ndarray],
         weight_t=w_t, weight_p=w_p, mode=mode,
         # D4：只在 v6+ 且已装载冻结尺度时启用；否则逐位回到旧行为。
         frozen_scale=(_frozen_scale_for(T, track)
-                      if (is_v6_family() and SCORE_RANK_FROZEN_SCALE)
+                      if ((SCORE_SCHEME in SKILL_SCHEMES) and SCORE_RANK_FROZEN_SCALE)
                       else None))
     mats["rank_score"] = got["rank_score"]
     mats["temp_contrib"] = got["temp_contrib"]
@@ -8134,7 +7530,7 @@ def _rank_diagnostics(mat: dict, K: int, days: int, track: str) -> dict:
                        dtype=bool)[:days]
     _gt = np.asarray(mat.get("_gate_temp", np.ones((1, days))), dtype=bool)
     _gp = np.asarray(mat.get("_gate_precip", np.ones((1, days))), dtype=bool)
-    if is_v8_family() and _gt.ndim == 2:
+    if (SCORE_SCHEME in SKILL_SCHEMES) and _gt.ndim == 2:
         # v8 的门是**逐格**数据可得性（不是列级信度门）：逐天桶披露取
         # "该天桶的任一 7 天块里至少一家有该维可评格"。取第 0 行/第 0 块
         # 会把第一个源或第一个块的无数据误报成整天桶退出。
@@ -8208,9 +7604,9 @@ def _rank_diagnostics(mat: dict, K: int, days: int, track: str) -> dict:
         "precip_exit": int((~gate_p).sum()),
         "precip_no_skill": int(no_skill.sum()),
         "single_dim_cols": int(single.sum()),
-        "gate_basis": ("data_availability_absolute" if is_v8_family() else
-                       ("aggregate_icc_k" if is_v7_family() else "icc1")),
-        "weighted": bool(is_v7_family()) and bool(SCORE_RELIABILITY_WEIGHTING),
+        "gate_basis": ("data_availability_absolute" if (SCORE_SCHEME in SKILL_SCHEMES) else
+                       ("aggregate_icc_k" if False else "icc1")),
+        "weighted": bool(False) and bool(SCORE_RELIABILITY_WEIGHTING),
     }
     out["bucket_sd_R"] = None if sd_med is None else round(sd_med, 3)
     finite_t = rel_t[np.isfinite(rel_t)]
@@ -8423,7 +7819,7 @@ def _panel_track_tensor_skill(models, panel, blocks, track, parts, days):
                 else:
                     if alive.get("ets") is None:
                         T[mi, col, :] = np.nan
-                    elif is_v5_family() and not _precip_evidence_family_ok(
+                    elif (SCORE_SCHEME in SKILL_SCHEMES) and not _precip_evidence_family_ok(
                             parts, alive, families=PRECIP_SKILL_FAMILIES):
                         T[mi, col, :] = np.nan
     return T
@@ -8527,7 +7923,7 @@ def _apply_lead_weights(W, S: np.ndarray, name: str, K: int, H: int, D: int):
     的 w_b 除以该段 √n_eff 的典型值（列中位数），使 w_b 表达的是**相对偏好**
     而不是绝对缩放；实际份额因此接近名义，且不再随覆盖长度二次衰减。
     """
-    if not is_v5_family():
+    if not (SCORE_SCHEME in SKILL_SCHEMES):
         return W
     lw = _lead_weight_columns(name, K, H, D)[None, :]
     V = np.isfinite(S)
@@ -8629,51 +8025,6 @@ def _clip100(v: float | None) -> float | None:
     return round(max(0.0, min(100.0, float(v))), 2)
 
 
-def _overlay_v11_rows(rows: list[dict], scores: dict[str, dict]) -> None:
-    """把 skill-v11 的 CFU 发布分覆盖到既有榜行（骨架/诊断列沿用 v8 路径）。
-
-    CFU 是**绝对效用分**：100=完美、50=半效用、0=无交付；没有免费基线，也
-    没有负分。覆盖与条件效用必须与分数同源：`CFU/100 = coverage × u_cond`。
-    """
-    for r in rows:
-        s = scores.get(r.get("model"))
-        if not s:
-            continue
-        c = s.get("score_raw")
-        t = s.get("temp_score_raw")
-        p = s.get("precip_score_raw")
-        no_data = s.get("coverage") is not None and float(s.get("coverage") or 0) <= 0
-        r["score"] = c if not no_data else None
-        r["score_raw"] = c
-        r["temp_score"] = t
-        r["precip_score"] = p
-        r["temp_skill"] = t
-        r["precip_skill"] = p
-        r["temp_score_raw"] = t
-        r["precip_score_raw"] = p
-        r["coverage"] = s.get("coverage")
-        r["coverage_temp"] = s.get("coverage_temp")
-        r["coverage_precip"] = s.get("coverage_precip")
-        r["u_cond"] = s.get("u_cond")
-        r["u_cond_temp"] = s.get("u_cond_temp")
-        r["u_cond_precip"] = s.get("u_cond_precip")
-        r["gap_to_perfect"] = s.get("gap_to_perfect")
-        r["tier"] = s.get("tier")
-        r["l_star"] = s.get("l_star")
-        r["ci90"] = s.get("ci90")
-        r["champion_pct"] = s.get("champion_pct")
-        r["sig_vs_top"] = s.get("sig_vs_top")
-        r["p_vs_top"] = s.get("p_vs_top")
-        r["qualified"] = (not no_data) and c is not None
-        r["evidence_note"] = ("无有效预报：不参与排名"
-                              if no_data else None)
-        r["composite_basis"] = ("both" if (t is not None and p is not None) else
-                                "temp_only" if t is not None else
-                                "precip_only" if p is not None else "none")
-        r["temp_basis"] = "measured" if t is not None else "no_evidence"
-        r["precip_basis"] = "measured" if p is not None else "no_evidence"
-
-
 def _overlay_v13_rows(rows: list[dict], scores: dict[str, dict]) -> None:
     """把 skill-v13 的**单榜** `Q` 覆盖到既有榜行。
 
@@ -8749,125 +8100,6 @@ def _overlay_v13_rows(rows: list[dict], scores: dict[str, dict]) -> None:
                            else "no_evidence")
         r["precip_basis"] = ("measured" if s.get("precip_score") is not None
                              else "no_evidence")
-
-
-def _overlay_v12_rows(rows: list[dict], scores: dict[str, dict]) -> None:
-    """把 skill-v12 的 AFS 发布分覆盖到既有榜行。
-
-    v12 的 **综合分 = AFS = 50 + C·(A_covered−50)**：
-      * `skill_score` = A_covered（覆盖内相对气候态的技能分）；
-      * `coverage` = C（综合窗口内实际交付的目标权重份额）；
-      * 缺报/短时效按 50（气候态）计入，晚接入用同台桥接校正难度。
-    因此 `u_cond` 字段现在表示“覆盖内技能/100”，不再是 v11 的绝对效用；
-    页面文案必须同步（见 SCORING.md §17）。
-    """
-    for r in rows:
-        s = scores.get(r.get("model"))
-        if not s:
-            continue
-        score = s.get("score")
-        cov = s.get("coverage")
-        no_data = cov is not None and float(cov or 0) <= 0
-        r["score"] = score if not no_data else None
-        r["score_raw"] = s.get("score_raw")
-        r["temp_score"] = s.get("temp_score")
-        r["precip_score"] = s.get("precip_score")
-        r["temp_skill"] = s.get("temp_skill")
-        r["precip_skill"] = s.get("precip_skill")
-        r["temp_score_raw"] = s.get("temp_score_raw")
-        r["precip_score_raw"] = s.get("precip_score_raw")
-        r["coverage"] = cov
-        r["coverage_temp"] = s.get("coverage_temp")
-        r["coverage_precip"] = s.get("coverage_precip")
-        r["u_cond"] = s.get("u_cond")
-        r["u_cond_temp"] = s.get("u_cond_temp")
-        r["u_cond_precip"] = s.get("u_cond_precip")
-        r["gap_to_perfect"] = s.get("gap_to_perfect")
-        r["tier"] = s.get("tier")
-        r["l_star"] = s.get("l_star")
-        r["ci90"] = s.get("ci90")
-        r["champion_pct"] = s.get("champion_pct")
-        r["sig_vs_top"] = s.get("sig_vs_top")
-        r["p_vs_top"] = s.get("p_vs_top")
-        r["afs"] = s.get("score")
-        r["skill_score"] = s.get("skill_score")
-        r["service_score"] = s.get("service_score")
-        r["n_blocks"] = s.get("n_blocks")
-        r["tenure_blocks"] = s.get("tenure_blocks")
-        r["first_block"] = s.get("first_block")
-        r["horizon_days"] = s.get("horizon_days")
-        # v12 的“覆盖时效”按综合窗口内实际有数据的 lead 计；旧骨架的
-        # lead_days 是更早口径的字段，保留会让页面显示 15 天而分数只算 10 天。
-        r["lead_days"] = s.get("horizon_days")
-        r["lead_temp_days"] = s.get("horizon_days")
-        r["lead_rain_days"] = s.get("horizon_days")
-        r["qualified"] = bool(s.get("qualified")) and score is not None
-        r["evidence_note"] = s.get("evidence_note")
-        r["evidence_short"] = ("合格" if r["qualified"]
-                               else (s.get("evidence_note") or "观察中"))
-        r["rain_evidence_short"] = False
-        r["composite_basis"] = (
-            "both" if (s.get("temp_score") is not None
-                       and s.get("precip_score") is not None) else
-            "temp_only" if s.get("temp_score") is not None else
-            "precip_only" if s.get("precip_score") is not None else "none")
-        r["temp_basis"] = ("measured" if s.get("temp_score") is not None
-                           else "no_evidence")
-        r["precip_basis"] = ("measured" if s.get("precip_score") is not None
-                             else "no_evidence")
-
-
-def _overlay_v10_rows(rows: list[dict], scores: dict[str, dict]) -> None:
-    """把 skill-v10 的发布分覆盖到既有榜行（骨架/诊断列沿用 v8 路径）。
-
-    v10 的分数来自 `score_v10` 的 **n-加权先累加后作比**（温度对 CLIPER 的 τ²
-    作比、降水用有界列联表效用）。这里只改"发布分及其分解"，不碰其余诊断列，
-    确保页面上的每个数字都能从 `PQS / D_* / U` 复算。
-
-    **不做 `_clip100`**：v10 的 `PQS` 已在 `_score` 里归一为 `[0, 100]`
-    （两维各自先 `max(0,·)`/`(1+U)/2` 再凸混合），再裁一层只会让榜面分与
-    账本/趋势不同源。
-    """
-    for r in rows:
-        s = scores.get(r.get("model"))
-        if not s:
-            continue
-        c = s.get("score_raw")
-        t = s.get("temp_score_raw")
-        p = s.get("precip_score_raw")
-        r["score"] = c
-        r["score_raw"] = c
-        r["temp_score"] = t
-        r["precip_score"] = p
-        r["temp_skill"] = t
-        r["precip_skill"] = p
-        r["temp_score_raw"] = t
-        r["precip_score_raw"] = p
-        r["in_range_score"] = s.get("in_range_score")
-        r["in_range_temp_score"] = s.get("in_range_temp_score")
-        r["in_range_precip_score"] = s.get("in_range_precip_score")
-        r["score_full"] = s.get("score_full")
-        r["coverage"] = s.get("coverage")
-        r["coverage_temp"] = s.get("coverage_temp")
-        r["coverage_precip"] = s.get("coverage_precip")
-        r["gap_to_perfect"] = s.get("gap_to_perfect")
-        # v10 的差距账单（可精确加回 100 − PQS）
-        r["d_temp"] = s.get("d_temp")
-        r["d_temp_bias"] = s.get("d_temp_bias")
-        r["d_temp_spread"] = s.get("d_temp_spread")
-        r["d_precip"] = s.get("d_precip")
-        r["tier"] = s.get("tier")
-        r["l_star"] = s.get("l_star")
-        r["v10_events"] = s.get("events")
-        r["ci90"] = s.get("ci90")
-        r["champion_pct"] = s.get("champion_pct")
-        r["sig_vs_top"] = s.get("sig_vs_top")
-        r["p_vs_top"] = s.get("p_vs_top")
-        r["qualified"] = c is not None
-        r["composite_basis"] = "both" if (t is not None and p is not None) else (
-            "temp_only" if t is not None else "precip_only" if p is not None else "none")
-        r["temp_basis"] = "measured" if t is not None else "no_evidence"
-        r["precip_basis"] = "measured" if p is not None else "no_evidence"
 
 
 def _overlay_v9_rows(rows: list[dict], scores: dict[str, dict],
@@ -8988,51 +8220,7 @@ def _resolution_boards_blocks(
     H, D = hourly_lead_days, daily_max_offset
     v9_out = None
     v9_cfg = None
-    v10_out = None
-    v11_out = None
-    v12_out = None
     v13_out = None
-    if is_v11_family():
-        from .score_v11 import CFUConfig, score_panel as _score_panel_v11
-        _v11 = (eval_cfg or {})
-        v11_cfg = CFUConfig(
-            alpha=float(SCORE_COMPOSITE_ALPHA),
-            sigma_temp_c=float(_v11.get("score_v11_sigma_temp_c", 2.0)),
-            lead_half_life_days=float(
-                _v11.get("score_v11_lead_half_life_days", 3.5)),
-            min_events=int(_v11.get("score_v11_min_events", 30)),
-            min_sample=int(min_sample),
-            bootstrap_runs=int(max(100, bootstrap_runs)),
-        )
-        v11_out = _score_panel_v11(panel, models, H, D, v11_cfg,
-                                  design_models=models)
-    if is_v12_family():
-        from .score_v12 import V12Config, score_panel as _score_panel_v12
-        _v12 = (eval_cfg or {})
-        v12_cfg = V12Config(
-            alpha=float(SCORE_COMPOSITE_ALPHA),
-            beta_occ=float(_v12.get("score_v12_beta_occ", 0.7)),
-            lead_half_life_days=float(
-                _v12.get("score_v12_lead_half_life_days", 3.5)),
-            full_leads=int(_v12.get("score_v12_full_leads", 16)),
-            evidence_ref_events=float(
-                _v12.get("score_v12_evidence_ref_events", 60.0)),
-            bias_tol=float(_v12.get("score_v12_bias_tol", 1.5)),
-            bias_gamma=float(_v12.get("score_v12_bias_gamma", 1.2)),
-            amount_bias_tol=float(
-                _v12.get("score_v12_amount_bias_tol", 2.0)),
-            amount_bias_gamma=float(
-                _v12.get("score_v12_amount_bias_gamma", 1.0)),
-            bridge_min_blocks=int(
-                _v12.get("score_v12_bridge_min_blocks", 3)),
-            anchor_frac=float(_v12.get("score_v12_anchor_frac", 0.8)),
-            min_rank_blocks=int(_v12.get("score_v12_min_rank_blocks", 3)),
-            tier_min_diff=float(_v12.get("score_v12_tier_min_diff", 2.0)),
-            min_sample=int(min_sample),
-            bootstrap_runs=int(max(100, bootstrap_runs)),
-        )
-        v12_out = _score_panel_v12(panel, models, H, D, v12_cfg,
-                                   design_models=models)
     if is_v13_family():
         from .score_v13 import V13Config, score_panel as _score_panel_v13
         _v13 = (eval_cfg or {})
@@ -9054,24 +8242,6 @@ def _resolution_boards_blocks(
         )
         v13_out = _score_panel_v13(panel, models, H, D, v13_cfg,
                                    design_models=models)
-    if is_v10_family():
-        from .reference_v10 import default_spec, load_spec
-        from .score_v10 import V10Config, score_panel as _score_panel_v10
-        _tau_path = (eval_cfg or {}).get(
-            "score_v10_tau_file", "config/reference/skill-v10.json")
-        try:
-            v10_spec = load_spec(_tau_path, leads=max(int(H), int(D)))
-        except (OSError, ValueError) as _e:
-            logger.warning("skill-v10 参照文件不可用（%s），退回缺省 CLIPER: %s",
-                           _tau_path, _e)
-            v10_spec = default_spec(max(int(H), int(D)))
-        v10_cfg = V10Config(
-            alpha=float(SCORE_COMPOSITE_ALPHA),
-            lead_weights=tuple(SCORE_LEAD_WEIGHTS),
-            min_sample=int(min_sample),
-            bootstrap_runs=int(max(100, bootstrap_runs)),
-        )
-        v10_out = _score_panel_v10(panel, models, H, D, v10_cfg, spec=v10_spec)
     if is_v9_family():
         from .score_v9 import V9Config, score_panel
         v9_cfg = V9Config(
@@ -9155,7 +8325,7 @@ def _resolution_boards_blocks(
         # skill-v5：总榜/分轨榜的名次依据是**桶内名次分 R**；技能分 S 只进
         # §02 走势图。v3/v4 回放仍用 composite=S，历史归档不受影响。
         S0 = (spec["mat"]["rank_score"]
-              if is_v5_family() else spec["mat"]["composite"])
+              if (SCORE_SCHEME in SKILL_SCHEMES) else spec["mat"]["composite"])
         W0, _cell_min_w = _board_cell_weights(spec["mat"]["neff_t"],
                                               spec["mat"]["neff_r"],
                                               cell_weighting, min_cell_neff)
@@ -9250,7 +8420,7 @@ def _resolution_boards_blocks(
             alpha = np.asarray(adj["row_effects"], dtype=float)
             beta = np.asarray(adj["col_effects"], dtype=float)
             V = np.asarray(adj["cell_valid"], dtype=bool)
-            if is_v8_family():
+            if (SCORE_SCHEME in SKILL_SCHEMES):
                 # 目标覆盖份额：只看"目标人口里的哪些桶有格子"，与样本量无关。
                 cov8 = _stats.coverage_share(
                     V, _lead_weight_columns(name, K, H, D))
@@ -9347,12 +8517,6 @@ def _resolution_boards_blocks(
             facts_cache=row_facts)
         if v13_out is not None and name in v13_out["boards"]:
             _overlay_v13_rows(rows_by_board[name], v13_out["boards"][name])
-        elif v12_out is not None and name in v12_out["boards"]:
-            _overlay_v12_rows(rows_by_board[name], v12_out["boards"][name])
-        elif v11_out is not None and name in v11_out["boards"]:
-            _overlay_v11_rows(rows_by_board[name], v11_out["boards"][name])
-        elif v10_out is not None and name in v10_out["boards"]:
-            _overlay_v10_rows(rows_by_board[name], v10_out["boards"][name])
         elif v9_out is not None:
             _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
                              min_coverage=(v9_cfg.min_coverage if v9_cfg else 0.10),
@@ -9381,7 +8545,7 @@ def _resolution_boards_blocks(
         S = d["S"]
         W = d["W_cell"] if d["W_cell"] is not None else np.where(
             np.isfinite(S) & np.asarray(d["adj"]["cell_valid"], dtype=bool), 1.0, 0.0)
-        if is_v5_family():
+        if SCORE_SCHEME in SKILL_SCHEMES:
             # A6：CI 不由单列 rank_score 单独劈分，而是把**两维贡献**分别走
             # 与点估计同一套逐列 EB，再按 R = t_c + p_c − 50 合成。这样
             # 榜面分、分解列与 CI 中心是同一个泛函。
@@ -9507,8 +8671,7 @@ def _resolution_boards_blocks(
         margin = float(all_rows[0]["score"] - all_rows[1]["score"])
         champ_pct = all_rows[0].get("champion_pct")
         tier_rows = [all_rows[0]]
-        if (is_v8_family() or is_v9_family() or is_v10_family()
-                or is_v11_family() or is_v12_family() or is_v13_family()):
+        if is_v9_family() or is_v13_family():
             # 不再用边缘 CI 宽：绝对分的边缘区间含共享天气块的共同波动，
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
@@ -9532,11 +8695,7 @@ def _resolution_boards_blocks(
             "tier_models": [r["model"] for r in tier_rows],
             "note": ("领先幅度小于中位 CI 宽或权重扰动下夺冠率 <30% 时，"
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
-                     + (" v8/v9/v10/v11/v12 的不可分辨集用配对差分检验判定，"
-                        "不用边缘 CI 重叠。"
-                        if (is_v8_family() or is_v9_family() or is_v10_family()
-                            or is_v11_family() or is_v12_family())
-                        else "")),
+                     + (" v9/v13 的不可分辨集用配对差分检验判定，不用边缘 CI 重叠。")),
         }
     return {
         "boards": rows_by_board, "windows": windows, "weights": weights_out,
@@ -9548,20 +8707,11 @@ def _resolution_boards_blocks(
         "point_scores": (
             {name: v13_out["point_scores"][name] for name in _BOARD_ORDER}
             if v13_out is not None else
-            {name: v12_out["point_scores"][name] for name in _BOARD_ORDER}
-            if v12_out is not None else
-            {name: v11_out["point_scores"][name] for name in _BOARD_ORDER}
-            if v11_out is not None else
-            {name: v10_out["point_scores"][name] for name in _BOARD_ORDER}
-            if v10_out is not None else
             ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
              if v9_out is not None else
              {name: designs[name].get("point_scores")
               for name in _BOARD_ORDER})),
         "v9": v9_out,
-        "v10": v10_out,
-        "v11": v11_out,
-        "v12": v12_out,
         "v13": v13_out,
     }
 
@@ -9900,7 +9050,7 @@ def _build_board_rows(models, name, design, *, by_model,
                     "ts", "ets", "accr", "pod", "far", "bias",
                     "amt_mae", "amt_bias", "grade_ets", "amt_skill",
                     "ord_skill")
-    if is_v5_family():
+    if (SCORE_SCHEME in SKILL_SCHEMES):
         # v8 也走同一组键：temp_contrib/precip_contrib 是 50 居中的绝对贡献，
         # 综合分仍由 tc+pc−50 构造；区别只在单格贡献的算法（绝对 vs z）。
         _ALIGNED_KEYS = ("temp_contrib", "precip_contrib", "rank_score",
@@ -9928,7 +9078,7 @@ def _build_board_rows(models, name, design, *, by_model,
         # 在"综合榜"这个目标人口上只有部分证据；EB 的重复数乘以 q，等价于
         # 把它向面板均值多收缩一截，而不是让"覆盖短"本身变成排名优势。
         cov8 = None
-        if is_v8_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             tw = design.get("lead_weight_cols")
             if tw is None:
                 tw = np.ones(cell_valid.shape[1], dtype=float)
@@ -9949,7 +9099,7 @@ def _build_board_rows(models, name, design, *, by_model,
                              - beta_i[None, :], 0.0)
             rb, wb = _stats.block_residuals(resid, Wres, block_ids, n_blocks)
             present = np.isfinite(rb) & (wb > 0)
-            if is_v5_family():
+            if (SCORE_SCHEME in SKILL_SCHEMES):
                 # v5 的综合分由 tc+pc−50 构造，不依赖"各列同尺"，因此收缩
                 # 系数必须**逐列**估计：拿温度列的 τ/σ 去收缩降水列，会把
                 # 降水真实信号当成噪声压掉（实测降水贡献 sd 1.74→0.49）。
@@ -9963,7 +9113,7 @@ def _build_board_rows(models, name, design, *, by_model,
             row_keep[None, :],
             np.asarray(a_mu, dtype=float)[:, None] + alpha_shrunk, np.nan)
         aligned = {k: aligned_mat[i] for i, k in enumerate(_ALIGNED_KEYS)}
-        if is_v5_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             # 名次分 R 与其两维分解：t_contrib + p_contrib − 50 = R。
             # 三者走同一张设计、同一组权重、同一套 EB，恒等式逐行成立。
             tc = aligned["temp_contrib"]
@@ -9997,7 +9147,7 @@ def _build_board_rows(models, name, design, *, by_model,
     # 只在 2 个桶里有降水数据的源，不该因为那 2 个桶的信度尚可就拿到
     # 一个和全窗口源同权的降水贡献。
     share_t = share_p = None
-    if is_v7_family() or is_v8_family():
+    if False or (SCORE_SCHEME in SKILL_SCHEMES):
         V = np.asarray(cell_valid, dtype=bool)
         Wbase = (np.asarray(W_cell, dtype=float) if W_cell is not None
                  else np.where(V, 1.0, 0.0))
@@ -10049,7 +9199,7 @@ def _build_board_rows(models, name, design, *, by_model,
                                           f["d_temp"], f["d_rain"])
         neff, neff_rain = neff_t_map.get(m), neff_r_map.get(m)
         score_raw = _fin(aligned["composite"][i], 2)
-        if is_v5_family():
+        if (SCORE_SCHEME in SKILL_SCHEMES):
             # 总榜的 score/temp/precip 三列是 R 与 R 的两维分解；
             # temp_skill/precip_skill 另行保留绝对技能分（§02 同尺）。
             t_score = _fin(aligned["temp_contrib"][i], 2)
@@ -10065,7 +9215,7 @@ def _build_board_rows(models, name, design, *, by_model,
         # 证据份额不足，就发布 null（页面 —），绝不把占位 50 当成"表现中等"。
         basis = None
         ev_share_t = ev_share_p = None
-        if is_v7_family():
+        if False:
             ev_share_t = (float(share_t[i]) if share_t is not None else 0.0)
             ev_share_p = (float(share_p[i]) if share_p is not None else 0.0)
             min_ev = float(SCORE_PUBLISH_MIN_EVIDENCE)
@@ -10080,7 +9230,7 @@ def _build_board_rows(models, name, design, *, by_model,
                      "precip_only" if p_ok else "none")
             if basis == "none":
                 score_raw = None
-        elif is_v8_family():
+        elif (SCORE_SCHEME in SKILL_SCHEMES):
             # v8：综合分只在**两维都有已发布证据**时成立。单维分不是综合分
             #（MSN 教训），只作为该维的可见分数保留，不参与综合名次。
             ev_share_t = (float(share_t[i]) if share_t is not None else 0.0)
@@ -10113,11 +9263,11 @@ def _build_board_rows(models, name, design, *, by_model,
             #（不设参考分通道）。设计外（row_keep=False）的源同样不可比。
             # v7：两维证据份额都够才要求两列齐备；只有一维有证据时按
             # composite_basis 显式标注（不再静默把单维分冒充综合分）。
-            if is_v7_family():
+            if False:
                 qualified = bool(gate.get("qualified")) and bool(row_keep[i]) \
                     and score_raw is not None and basis in (
                         "both", "temp_only", "precip_only")
-            elif is_v8_family():
+            elif (SCORE_SCHEME in SKILL_SCHEMES):
                 # 单维可见但不参与综合名次；这是"综合分"与"单维分"的分界线。
                 qualified = bool(gate.get("qualified")) and bool(row_keep[i]) \
                     and score_raw is not None and basis == "both"
@@ -10203,9 +9353,9 @@ def _build_board_rows(models, name, design, *, by_model,
             # v7 证据发布语义：null 的含义是"本期没有足够证据"，
             # 不是"表现中等"；页面据此显示 — 与原因。
             temp_basis=("measured" if t_score is not None else
-                        ("no_evidence" if is_v7_family() else None)),
+                        ("no_evidence" if False else None)),
             precip_basis=("measured" if p_score is not None else
-                          ("no_evidence" if is_v7_family() else None)),
+                          ("no_evidence" if False else None)),
             temp_evidence_share=(None if ev_share_t is None
                                  else round(float(ev_share_t), 3)),
             precip_evidence_share=(None if ev_share_p is None
@@ -10217,7 +9367,7 @@ def _build_board_rows(models, name, design, *, by_model,
             # 全 lead 的配对数（含起报当日）：明细口径核对用，不参与名次
             n_all_leads=n_all_leads,
             n_buckets=int(np.isfinite(
-                mat["rank_score" if is_v5_family() else "composite"][i]).sum()),
+                mat["rank_score" if (SCORE_SCHEME in SKILL_SCHEMES) else "composite"][i]).sum()),
             lead_days=_max_or_none(lead_temp, lead_rain),
             rain_days=lead_rain,
             lead_temp_days=lead_temp,

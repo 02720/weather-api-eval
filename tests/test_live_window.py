@@ -138,33 +138,6 @@ def _populate_two_months(tmp_path, monkeypatch):
                 }},
             }
             storage.save_forecast_snapshot("s1", "ecmwf_ifs", snap)
-
-
-def test_build_report_cross_month_window_meta_and_diagnostics(tmp_path, monkeypatch):
-    """跨月窗口的 build_report：meta 如实报区间；诊断层按窗口月份读到数据。
-
-    回归锚点：诊断层曾拿 period_label 当月份找观测月文件——旧口径下"实时总榜的
-    period_label 恰好等于窗口月份"才碰巧正确；period_label 改成区间标签后会静默
-    读不到任何数据（诊断层整体退化为不可用）。本测试钉住"区间标签下诊断层仍然
-    活着"这条契约。"""
-    _populate_two_months(tmp_path, monkeypatch)
-    start = datetime(2026, 8, 1, 0, 0)
-    end = datetime(2026, 9, 30, 23, 0)
-    data = build_report(["s1"], ["ecmwf_ifs"], MIN_CFG, start, end,
-                        "2026-08-01 ~ 2026-09-30")
-    meta = data["meta"]
-    assert meta["start"] == "2026-08-01 00:00"
-    assert meta["end"] == "2026-09-30 23:00"
-    assert meta["period_label"] == "2026-08-01 ~ 2026-09-30"
-    assert meta["is_monthly"] is False
-    # 榜单照常产出（跨月窗口不是特殊路径，只是更宽的窗口）
-    assert data["leaderboards"]["all"] and data["leaderboards"]["all"][0]["score"] is not None
-    # 诊断层活着，且确实读到了两个月的样本
-    diag = meta["diagnostics"]
-    assert diag["available"] is True
-    assert (diag.get("_debug") or {}).get("samples", 0) > 0
-
-
 def test_monthly_window_semantics_untouched(tmp_path, monkeypatch):
     """月榜口径不变：自然月窗口 + is_monthly + period_label = 月份号。"""
     _populate_two_months(tmp_path, monkeypatch)

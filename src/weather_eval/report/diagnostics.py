@@ -1271,12 +1271,8 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
     "名义 α 在当期数据里兑现成了多少话语权"。斜率/展示增益都是仿射，不改变份额。
     """
     from ..evaluate import (SCORE_SCHEME, SCORE_COMPOSITE_ALPHA,
-                            is_v5_family, temp_score, daily_temp_score,
-                            precip_score)
-    # 走共享的**家族判定**而不是写死 "skill-v5"：v6 是 v5 的机制修正版，
-    # 两者在"综合分 = 名次分 R、两维列是它的分解量"这一点上完全一致。
-    # 写死口径名会让 v6 的报告悄悄失去这段话语权披露。
-    if is_v5_family():
+                            temp_score, daily_temp_score, precip_score)
+    if SCORE_SCHEME in SKILL_SCHEMES:
         rows = [r for r in ((report.get("leaderboards") or {}).get("all") or [])
                 if isinstance(r.get("score"), (int, float))
                 and isinstance(r.get("temp_score"), (int, float))
@@ -1322,8 +1318,7 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
             # v8 的 α 是**技能分**权重，不存在"理想方差份额 α²/(...)"这个量；
             # 实际份额由两维真实离散度决定，见 tracks.all 的 temp/precip share。
             "effective_variance_share": (
-                None if str(SCORE_SCHEME) in ("skill-v8", "skill-v9", "skill-v10",
-                                               "skill-v11") else
+                None if SCORE_SCHEME in SKILL_SCHEMES else
                 round(alpha ** 2 / (alpha ** 2 + (1 - alpha) ** 2), 3)),
             "tracks": {"all": {
                 "temp_share": round(t_share, 3),
@@ -1371,10 +1366,6 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
                  "shapley_* 把协方差均分后的话语权。α 是价值权重，"
                  "实际份额由两维真实损失削减差距决定，没有 α²/(...) 的“理想份额”。")
                 if str(SCORE_SCHEME) == "skill-v9" else
-                ("skill-v10：份额 = 榜面 PQS_T / PQS_P 的方差 ÷ PQS 方差"
-                 "（含协方差），α 是价值权重、直接作用在两维 PQS 上，"
-                 "实际话语权由两维真实的跨源离散度决定，没有 α²/(...) 的“理想份额”。")
-                if str(SCORE_SCHEME) == "skill-v10" else
                 ("skill-v5：份额 = 两维贡献的方差 ÷ 名次分方差（含协方差），"
                  "直接对榜面 score/temp_score/precip_score 复算；"
                  "temp_own/precip_own/covariance 是原始三个数；"

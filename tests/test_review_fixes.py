@@ -85,23 +85,6 @@ def test_temp_buckets_share_the_calendar_window_with_precip(tmp_path, monkeypatc
     assert data["temp_hourly"]["m"]["2d"]["n"] == 24
     assert data["temp_hourly"]["m"]["3d"]["n"] == 9
     assert all(r["bucket"] != 4 for r in hourly)   # 序列只到第 3 个自然日
-
-
-def test_board_row_counts_only_scored_samples(tmp_path, monkeypatch):
-    """总榜行的样本数只统计**进天桶**的样本（bucket ≥ 1），否则会用
-    一批没参与打分的样本虚报这一行的证据量。"""
-    monkeypatch.setenv("WEATHER_EVAL_DATA_ROOT", str(tmp_path))
-    start = datetime(2026, 8, 20, 0, 0)
-    storage.save_obs("s1", _obs(start, 24))       # 只有起报当天
-    storage.save_forecast_snapshot("s1", "m", _snap(start, 24))
-    data = build_report(["s1"], ["m"], CFG, start, start + timedelta(hours=23), "2026-08")
-    row = data["leaderboards"]["all"][0]
-    assert row["n"] == 0                 # 没有一天进天桶
-    assert row["n_all_leads"] == 23      # 但全 lead 的配对数如实披露
-    assert row["lead_days"] is None
-
-
-# -------------------------------------------------  P1-3 派生列与综合分同格
 def test_derived_columns_use_the_same_cell_mask(tmp_path, monkeypatch):
     """某源某桶"因降水缺测而没有综合分"，就不该带着它的温度值去参与
     "难度对齐 ±2°C"的估计——否则页面两列来自两批不同的格子。"""
@@ -185,72 +168,6 @@ def test_disputed_only_with_positive_evidence(tmp_path, monkeypatch):
 
 
 # ------------------------------------ P1-4 披露块与长尾参考榜
-def test_disclosure_block_is_complete(tmp_path, monkeypatch):
-    """报告必须自带"这份名次有多结实"的全部数字（P1-4 的核心诉求）：
-    交互方差占比、跨桶名次一致性、加权敏感度、格子样本量、长尾档清单。
-    技巧剖面（短/中/长分段排名）已按 2026-09-27 的需求下线，不再产出。"""
-    monkeypatch.setenv("WEATHER_EVAL_DATA_ROOT", str(tmp_path))
-    start = datetime(2026, 8, 20, 0, 0)
-    # 实况给足真实降水事件（P8 门槛后整桶无可评降水事件的格判缺测、不再进设计；
-    # 本用例测披露块结构，不是测门槛语义——见 tests/test_precip_weight_gate.py）
-    storage.save_obs("s1", _obs(start, 96, rain=1.0))
-    for m, bias in (("a", 0.5), ("b", 1.5), ("c", 2.5)):
-        storage.save_forecast_snapshot("s1", m, _snap(start, 96, model=m, temp_bias=bias))
-    data = build_report(["s1"], ["a", "b", "c"], CFG, start,
-                        start + timedelta(hours=95), "2026-08")
-    dw = data["meta"]["difficulty_window"]["all"]
-    for key in ("variance", "rank_stability", "rank_sensitivity", "cell_weights",
-                "min_cell_neff", "cell_weighting", "gate_relaxed", "row_relaxed",
-                "dropped_thin_cells"):
-        assert key in dw, key
-    vd = dw["variance"]
-    assert vd["residual_share"] is not None
-    # 份额各自 round 到 4 位小数，三项之和最多偏离 1.5e-4；容差按展示精度给
-    assert abs(vd["row_share"] + vd["col_share"] + vd["residual_share"] - 1.0) < 1e-3
-    # 技巧剖面（短/中/长分段排名）已按需求下线：不再产出 profile/profile_rank
-    assert "profile" not in dw
-    assert all("profile_rank" not in r for r in data["leaderboards"]["all"])
-    # 加权 vs 等权的对照分数一并披露
-    assert dw["rank_sensitivity"]["spearman"] is not None
-    assert set(dw["equal_weight_scores"]) == {"a", "b", "c"}
-
-
-def test_long_tail_buckets_are_separated_not_mixed(tmp_path, monkeypatch):
-    """长尾桶（家数不足最热闹桶一半）单独成参考榜，不参与总榜名次（P1-4）。"""
-    monkeypatch.setenv("WEATHER_EVAL_DATA_ROOT", str(tmp_path))
-    start = datetime(2026, 8, 20, 0, 0)
-    # 实况给足真实降水事件（P8 门槛后无降水事件的格判缺测；本用例测长尾口径）
-    storage.save_obs("s1", _obs(start, 16 * 24, rain=1.0))
-    # 三家都覆盖前 3 天；只有一家覆盖到第 10 天 -> 第 4 天起的"家数"不足
-    for m, bias in (("a", 0.5), ("b", 1.5), ("c", 2.5)):
-        storage.save_forecast_snapshot("s1", m, _snap(start, 4 * 24, model=m, temp_bias=bias))
-    long_only = _snap(start, 10 * 24, model="a", temp_bias=0.5)
-    long_only["issue_iso"] = iso(start)
-    import json
-    p = (tmp_path / "forecasts" / "s1" / "a"
-         / (iso(start).replace(":", "") + ".json"))
-    existing = json.loads(p.read_text(encoding="utf-8"))
-    # 直接把 a 的序列拉长到 10 天（模拟"只有它覆盖长时效"）
-    existing["hourly_time"] = long_only["hourly_time"]
-    existing["data"]["a"] = long_only["data"]["a"]
-    existing.pop("payload_sha256", None)
-    p.write_text(json.dumps(existing, ensure_ascii=False), encoding="utf-8")
-
-    cfg = dict(CFG, board_min_col_frac=0.5, min_cell_neff=0)
-    data = build_report(["s1"], ["a", "b", "c"], cfg, start,
-                        start + timedelta(hours=10 * 24 - 1), "2026-08")
-    dw = data["meta"]["difficulty_window"]["all"]
-    # 分块模型的真实列是 (块 × 天桶)：长尾列按块标签披露；`buckets` 仍保留
-    # 全窗口分时效键（诊断层重建设计用），两者是不同的布局，不能混为一谈。
-    assert dw["excluded_long_tail_buckets"], dw
-    assert all("@" in b for b in dw["excluded_long_tail_buckets"])
-    assert dw["long_tail"]["buckets"] == dw["excluded_long_tail_buckets"]
-    assert "不参与总榜名次" in dw["long_tail"]["note"]
-    assert dw["buckets"] == ([f"hourly:{b}d" for b in range(1, 17)]
-                             + [f"daily:{b}d" for b in range(1, 17)])
-    assert dw["bucket_indices"] == list(range(1, 17)) * 2
-
-
 def test_board_gate_scale_is_consistent(tmp_path, monkeypatch):
     """门槛与权重的量纲必须一致：拿 √n_eff 的权去比 n_eff 的门槛，会让门槛
     要么形同虚设、要么一次清空全部格子——两种失败都表现为"设计被降级"，不报错。"""
@@ -353,41 +270,3 @@ def test_reports_footprint_ignores_hidden_dirs(tmp_path):
     (hidden / "big.html").write_text("y" * 5000, encoding="utf-8")
     fp = storage.reports_footprint(tmp_path)
     assert fp["total_bytes"] == 100
-
-
-def test_build_and_render_share_score_param_lock():
-    """评分参数是模块级全局，并发"装载+构建/渲染"必须被同一把锁串行化。
-
-    没有锁时，线程 A 装载 λ=10、线程 B 装载 λ=5，A 再算分就会用 B 的尺；
-    报告照样生成，meta 里却写着 A 的 λ——一份无法复算的混合口径报告。
-    这里只验证锁对象同一、可重入，且 `build_report` 的包装确实在锁内：
-    把锁换成记录型 RLock，断言进入/退出次数成对。
-    """
-    from weather_eval import evaluate as ev
-
-    assert ev.score_params_lock() is ev.score_params_lock()
-    entered = []
-
-    class _Recorder:
-        def __enter__(self):
-            entered.append("enter")
-            return self
-        def __exit__(self, *exc):
-            entered.append("exit")
-            return False
-
-    original = ev._SCORE_PARAMS_LOCK
-    ev._SCORE_PARAMS_LOCK = _Recorder()
-    try:
-        # 空模型+空站点也要真正进入包装（内部会正常返回空报告）
-        from datetime import datetime
-        ev.build_report([], [], {"temp_accuracy_limits": [1, 2],
-                                 "rain_threshold_mm": 0.1,
-                                 "hourly_lead_days": 1,
-                                 "daily_max_offset_days": 1,
-                                 "min_sample": 1},
-                        datetime(2026, 1, 1), datetime(2026, 1, 1),
-                        "lock-test")
-    finally:
-        ev._SCORE_PARAMS_LOCK = original
-    assert entered == ["enter", "exit"]

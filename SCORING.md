@@ -1,17 +1,11 @@
 # 评分口径（单一事实源）
 
-> **生产口径：`score_scheme=skill-v12`**（2026-12 AFS 同台公平实力分；
-> `AFS = 50 + C·(A_covered−50)`。50 = 打平气候态/朴素基线，100 = 完美，
-> 0 = 最差；缺报/短时效按 50 计入；晚接入用同台桥接校正难度；空块不进分母。
-> 见 §17）。
-> `skill-v11`（CFU，§16）、`skill-v10`（PQS，§15）、`skill-v9`（proper-loss，§14）
-> 与 `skill-v5` / `skill-v6` / `skill-v7` / `skill-v8` 仍完整保留供归档月报与
-> 历史基线逐位回放。
-> 更早的 `slope-v2` / `skill-v3` / `skill-v4` 同样是历史口径，不在本文件定义
-> 范围内，按各自归档版本回放。
+> **生产口径：`score_scheme=skill-v13`**（2026-12 单榜实力分 Q；
+> 内核 `src/weather_eval/score_v13.py`）。仅保留 `skill-v9`（proper-loss 综合分）
+> 作为第二套口径；v10–v12 与更早版本已删除。
 
-本文件是 **skill-v12 生产口径**的唯一文字定义源。代码里的参数
-（`score_v12.V12Config`）、配置（`config/stations.yaml`）、报告页"评分构成"表
+本文件是 **skill-v13 生产口径**的唯一文字定义源。代码里的参数
+（`score_v13.V13Config`）、配置（`config/stations.yaml`）、报告页"评分构成"表
 与测试都以此为准；任何一处改动必须同步本文件，
 `tests/test_scoring_contract.py` 会在 CI 里逐项对拍。
 
