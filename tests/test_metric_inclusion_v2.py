@@ -19,8 +19,7 @@ import numpy as np
 import pytest
 
 from weather_eval import stats
-from weather_eval.evaluate import (PRECIP_SCORE_PARTS, TEMP_SCORE_PARTS,
-                                   precip_score, temp_score)
+from weather_eval.evaluate import (PRECIP_SCORE_PARTS, TEMP_SCORE_PARTS)
 
 pytestmark = pytest.mark.unit
 

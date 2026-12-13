@@ -2431,6 +2431,70 @@ SCORE_REACH_FLOOR = 0.05
 # 标定期的首次构建后录制并随 meta 发布。
 SCORE_RANK_FROZEN_SCALE: dict | None = None
 
+def _frozen_scale_for(T: np.ndarray, track: str | None = None) -> dict | None:
+    """把冻结尺度取成与 `rank_from_scores` 输入同形的 (1, c) 数组。
+
+    存储格式是**按榜分轨**的逐列数组：
+
+        {"hourly": {mu_t: [...], sd_t: [...], mu_p, sd_p, phi},
+         "daily":  {...}}
+
+    为什么必须按榜存（而不是一份通用的"每列尺度"）：三张榜的列轴长度不同——
+    小时榜 `K×H`、日榜 `K×D`、**总榜 `K×(H+D)` 是两条单轨的横向拼接**。若只
+    存一份，总榜就只能靠"列数恰好相等"来误配，而那在 H≠D 时根本不成立。
+
+    `all` 榜由 hourly+daily 拼接而成，因此这里同样按段拼接（与
+    `_panel_matrices` 里 `np.hstack` 的列序严格一致：先全部小时列、再全部日列）。
+
+    列数对不上时返回 None（宁可退回当期尺度，也不静默错配到别的列上）。
+    """
+    fz = SCORE_RANK_FROZEN_SCALE or {}
+    T = np.asarray(T, dtype=float)
+    c = int(T.shape[-1])
+    keys = ("mu_t", "sd_t", "mu_p", "sd_p", "phi")
+    if track in ("hourly", "daily"):
+        src = fz.get(track)
+        if not isinstance(src, dict):
+            return None
+        per_key = {k: src.get(k) for k in keys}
+    elif track == "all":
+        hz, dl = fz.get("hourly"), fz.get("daily")
+        if not isinstance(hz, dict) or not isinstance(dl, dict):
+            return None
+        per_key = {}
+        for k in keys:
+            h, d = hz.get(k), dl.get(k)
+            if h is None or d is None:
+                per_key[k] = None
+            else:
+                per_key[k] = list(np.asarray(h, dtype=float).reshape(-1)) + \
+                    list(np.asarray(d, dtype=float).reshape(-1))
+    else:
+        return None
+    out: dict[str, np.ndarray] = {}
+    for key in keys:
+        v = per_key.get(key)
+        if v is None:
+            continue
+        arr = np.asarray(v, dtype=float).reshape(-1)
+        if arr.shape[0] != c:
+            return None
+        out[key] = arr.reshape((1, c))
+    return out if "mu_t" in out and "sd_t" in out else None
+
+
+def apply_frozen_rank_scale(scale: dict | None) -> None:
+    """装载名次分的冻结尺度（μ/σ/φ 的逐列数组）；None = 回到当期池标准化。
+
+    为什么需要它（D4）：`R = 50 + scale·√ρ_c·(α z_T+(1−α) z_P)/σ_d` 里的
+    z 分分母就是**当期参评池**的离散度。只要分母来自当期数据，增删一个源
+    就必然移动所有幸存者的分数（实测加入一个源可让幸存者 R 变 7 分）。
+    冻结到标定期后，"加入/删除任意源 ⇒ 幸存者 R 逐位不变"成为恒等式。
+    """
+    global SCORE_RANK_FROZEN_SCALE
+    SCORE_RANK_FROZEN_SCALE = None if scale is None else dict(scale)
+
+
 
 def apply_score_scheme(scheme: str | None) -> None:
     """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v13`。"""
@@ -6501,23 +6565,14 @@ def _track_lead_boards(models, track: str, src: dict, days: int) -> dict[str, li
         # skill-v5：同一桶内的分数先做桶内标准化（R），名次由 R 决定；
         # 绝对技能分 S 仍以 temp_skill/precip_skill 随行发布，供 §02 对照。
         # skill-v8：直接给出绝对综合分 C（50=气候参照），同台家数不再是前提。
-        if (SCORE_SCHEME in SKILL_SCHEMES):
-            rank_map = _bucket_absolute_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
-        else:
-            rank_map = (_bucket_rank_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
-                        if (SCORE_SCHEME in SKILL_SCHEMES) else None)
+        rank_map = _bucket_absolute_rows([(m, ts, ps) for m, _t, _p, ts, ps in cells])
         rows = []
         for m, t, p, ts, ps in cells:
-            if rank_map is not None and (SCORE_SCHEME in SKILL_SCHEMES):
+            if rank_map is not None:
                 score, tc, pc, basis = rank_map[m]
                 qualified = bool(score is not None and basis == "both")
                 extra = {"qualified": qualified, "temp_skill": ts,
                          "precip_skill": ps, "composite_basis": basis}
-            elif rank_map is not None:
-                score, tc, pc = rank_map[m]
-                qualified = score is not None
-                extra = {"qualified": qualified,
-                         "temp_skill": ts, "precip_skill": ps}
             else:
                 # 综合分仍缺一即缺（MSN 凭纯温度分登顶的教训，与 _score_trend 同式）；
                 # 但**两维分数各自可见**：第 6~16 天只有逐日温度产品的源（星图），
@@ -6606,26 +6661,16 @@ def _combined_day_boards(models, track_sources, days: int,
             p_row["n"] = (p_d.get("n") or 0)
             cells.append((m, t_row, p_row, t_s, p_s,
                           _track_mean(comp_h, comp_d, daily_track_weight)))
-        if (SCORE_SCHEME in SKILL_SCHEMES):
-            rank_map = _bucket_absolute_rows([(m, t_s, p_s)
-                                              for m, _tr, _pr, t_s, p_s, _c in cells])
-        else:
-            rank_map = (_bucket_rank_rows([(m, t_s, p_s)
-                                           for m, _tr, _pr, t_s, p_s, _c in cells])
-                        if (SCORE_SCHEME in SKILL_SCHEMES) else None)
+        rank_map = _bucket_absolute_rows([(m, t_s, p_s)
+                                          for m, _tr, _pr, t_s, p_s, _c in cells])
         rows = []
         for m, t_row, p_row, t_s, p_s, comp in cells:
-            if rank_map is not None and (SCORE_SCHEME in SKILL_SCHEMES):
+            if rank_map is not None:
                 score, tc, pc, basis = rank_map[m]
                 extra = {"score": score, "temp_score": tc, "precip_score": pc,
                          "temp_skill": t_s, "precip_skill": p_s,
                          "composite_basis": basis,
                          "qualified": bool(score is not None and basis == "both")}
-            elif rank_map is not None:
-                score, tc, pc = rank_map[m]
-                extra = {"score": score, "temp_score": tc, "precip_score": pc,
-                         "temp_skill": t_s, "precip_skill": p_s,
-                         "qualified": score is not None}
             else:
                 extra = {"score": comp, "temp_score": t_s, "precip_score": p_s,
                          "qualified": comp is not None}
@@ -8274,7 +8319,7 @@ def _apply_lead_weights(W, S: np.ndarray, name: str, K: int, H: int, D: int):
     的 w_b 除以该段 √n_eff 的典型值（列中位数），使 w_b 表达的是**相对偏好**
     而不是绝对缩放；实际份额因此接近名义，且不再随覆盖长度二次衰减。
     """
-    if not (SCORE_SCHEME in SKILL_SCHEMES):
+    if SCORE_SCHEME not in SKILL_SCHEMES:
         return W
     lw = _lead_weight_columns(name, K, H, D)[None, :]
     V = np.isfinite(S)
@@ -8975,13 +9020,6 @@ def _resolution_boards_blocks(
                                            if rankable else None)
         if v13_out is not None and name in v13_out["boards"]:
             _overlay_v13_rows(rows_by_board[name], v13_out["boards"][name])
-        elif v12_out is not None and name in v12_out["boards"]:
-            _overlay_v12_rows(rows_by_board[name], v12_out["boards"][name])
-        elif v11_out is not None and name in v11_out["boards"]:
-            _overlay_v11_rows(rows_by_board[name], v11_out["boards"][name])
-        elif v10_out is not None and name in v10_out["boards"]:
-            # v10 的 CI/冠军频率/显著性由它自己的分块 bootstrap 直接给出。
-            _overlay_v10_rows(rows_by_board[name], v10_out["boards"][name])
         elif v9_out is not None:
             # v9 的 CI/冠军频率/显著性由 proper-loss 的分块 bootstrap 直接给出；
             # 旧的 rank_score bootstrap 只用来填骨架，这里覆盖回 v9 口径。
@@ -9052,7 +9090,7 @@ def _resolution_boards_blocks(
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
             # 得多，且它回答的正是"与第一名相比能不能分出高下"。
-            # v10 的 sig_vs_top 来自 score_v10 自己的配对 max-T 检验。
+            # v9/v13 的 sig_vs_top 来自各自分块 bootstrap 的配对检验。
             tier_rows += [r for r in all_rows[1:] if not r.get("sig_vs_top")]
         elif med_ci is not None:
             tier_rows += [r for r in all_rows[1:]

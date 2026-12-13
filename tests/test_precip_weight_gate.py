@@ -24,14 +24,10 @@ import numpy as np
 import pytest
 
 from weather_eval import evaluate as ev
-from weather_eval import stats as st
 from weather_eval.evaluate import (
-    DEFAULT_PRECIP_MIN_WEIGHT,
     PRECIP_SCORE_PARTS,
     _weighted_score,
     apply_precip_min_weight,
-    precip_score,
-    temp_score,
 )
 from weather_eval.config import DEFAULT_EVAL
 
