@@ -4,6 +4,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 data/**/*.lock
+# data/cache/ 是**派生缓存**（完整性摘要、报告结果），随输入指纹失效、可随时删除
+# 重建；它不是证据，不入库。原始快照与 data/metrics/ 的结论摘要仍然入库。
+data/cache/
 # data/metrics/ 不再忽略：月度结论摘要（summary.json）是体积治理的前提——
 # 原始快照在保留期后出仓，"那个月谁最准"只能靠它回答。它必须随仓库长期保存。
 .env

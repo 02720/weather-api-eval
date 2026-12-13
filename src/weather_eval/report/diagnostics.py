@@ -1271,7 +1271,8 @@ def composite_dimension_share(report: dict) -> dict[str, Any]:
     "名义 α 在当期数据里兑现成了多少话语权"。斜率/展示增益都是仿射，不改变份额。
     """
     from ..evaluate import (SCORE_SCHEME, SCORE_COMPOSITE_ALPHA,
-                            temp_score, daily_temp_score, precip_score)
+                            temp_score, daily_temp_score, precip_score,
+                            SKILL_SCHEMES)
     if SCORE_SCHEME in SKILL_SCHEMES:
         rows = [r for r in ((report.get("leaderboards") or {}).get("all") or [])
                 if isinstance(r.get("score"), (int, float))
@@ -1561,10 +1562,24 @@ def compute_all(report: dict, data_root: Path, months: list[str] | None = None,
         out["source_correlation"] = {"available": False, "reason": reason}
         out["station_rho"] = {"available": False, "reason": reason}
 
-    out["bridge"] = bridge_and_jackknife(report)
-    out["corridor"] = corridor_sensitivity(report)
-    out["slope_influence"] = score_slope_influence(report)
-    out["composite_share"] = composite_dimension_share(report)
-    out["exact_variance_contribution"] = exact_variance_contribution(report)
-    out["item_survival"] = score_item_survival(report)
+    # 每一项独立隔离：诊断是**可选项**，任何一项抛异常只能让它自己变成
+    # "不可用 + 原因"，绝不能让整块诊断作废。旧实现用一个 try 包住全部，
+    # 于是一行漏 import（composite_dimension_share 的 SKILL_SCHEMES）就把
+    # 已经算完的跨源相关、站间相关、指纹漂移一起丢掉——报告少一整块披露，
+    # 而耗时照付。
+    def _item(name: str, fn, *args, **kw):
+        try:
+            return fn(*args, **kw)
+        except Exception as exc:                  # pragma: no cover - 兜底路径
+            return {"available": False,
+                    "reason": f"{name}: {type(exc).__name__}: {exc}"}
+
+    out["bridge"] = _item("bridge", bridge_and_jackknife, report)
+    out["corridor"] = _item("corridor", corridor_sensitivity, report)
+    out["slope_influence"] = _item("slope_influence", score_slope_influence, report)
+    out["composite_share"] = _item("composite_share", composite_dimension_share,
+                                   report)
+    out["exact_variance_contribution"] = _item(
+        "exact_variance_contribution", exact_variance_contribution, report)
+    out["item_survival"] = _item("item_survival", score_item_survival, report)
     return out

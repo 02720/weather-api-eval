@@ -278,3 +278,37 @@ def minute_index(s: str) -> int | None:
 def clear_minute_index() -> None:
     """清空分钟序号缓存（每次 collect 入口调用）。"""
     _MINUTE_INDEX.clear()
+
+
+# 'YYYY-MM-DD' → 自然日序（自 1970-01-01 起的天数）。与 `minute_index() // 1440`
+# 是**同一个数轴**：后者定义就是 (toordinal − epoch) × 1440 + 时 × 60 + 分。
+# 参照网格用它做数组下标，于是"某条记录属于哪一天"退化成一次数组索引，
+# 不必在逐格循环里再做字符串切片与字典查找。
+_DAY_INDEX: dict[str, int | None] = {}
+_DAY_MISSING = object()
+
+
+def day_index(s: str) -> int | None:
+    """`'YYYY-MM-DD'` → 自然日序；格式不符（带时刻/畸形）→ None。
+
+    返回 None 时调用方必须回退字符串路径（绝不把解析失败当成第 0 天）。
+    """
+    v = _DAY_INDEX.get(s, _DAY_MISSING)
+    if v is not _DAY_MISSING:
+        return v  # type: ignore[return-value]
+    try:
+        d = date.fromisoformat(s)
+    except (ValueError, TypeError):
+        v = None
+    else:
+        v = d.toordinal() - _EPOCH_ORD
+    if len(_DAY_INDEX) >= _MINUTE_INDEX_MAX:
+        _DAY_INDEX.clear()
+    _DAY_INDEX[s] = v
+    return v
+
+
+def day_iso(idx: int) -> str:
+    """自然日序 → `'YYYY-MM-DD'`（`day_index` 的逆）。"""
+    return date.fromordinal(int(idx) + _EPOCH_ORD).isoformat()
+
