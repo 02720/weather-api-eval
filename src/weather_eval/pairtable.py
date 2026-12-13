@@ -23,7 +23,7 @@ from operator import itemgetter
 
 import numpy as np
 
-from .timeutil import minute_index
+from .timeutil import day_index, minute_index
 
 # 单趟列提取的块大小：zip(*) 转置按块进行，瞬态行元组内存 ≈ 块大小 × 行元组
 # 开销（131,072 × ~130 B ≈ 17 MB），不推高峰值 RSS。
@@ -131,6 +131,26 @@ class PairTable:
                                  dtype=np.float64)
         self.h_rain_f = np.array([np.nan if x is None else x for x in c_rf],
                                  dtype=np.float64)
+        # ---- 参照网格的整数坐标（2026-12 性能轮）----
+        # 参照统计此前对每条记录调两次 `hourly_ref` / `hourly_persist`（Python
+        # 函数 + 字符串切片 + 字典查找），实测 16,177 次格子调用、累计 30 s 以上。
+        # 全部信息其实已经在这张表里：
+        #   * 有效日 = 分钟序号 // 1440（与 `minute_index` 同一个自然日数轴）；
+        #   * 小时   = 分钟序号 % 1440 // 60；
+        #   * 起报日 = 有效日 − bucket。这不是近似：collect 里 bucket 的定义就是
+        #     `有效日序 − 起报日序`，所以反向相减**恒等**还原起报日，既不必再切
+        #     `issue_iso[:10]`，也不引入任何关于"起报整点"的假设。
+        # 有了这三个整数列，参照值就是一次数组索引（见 evaluate 的参照网格）。
+        # 时间轴退化（非定长 ISO）时整列是字符串，整数坐标无从谈起——此时置
+        # None，调用方必须回退逐记录路径，绝不用一个猜测的下标替代真实日期。
+        if self.h_time.dtype.kind == "i":
+            self.h_day_abs = (self.h_time // 1440).astype(np.int32)
+            self.h_hour = ((self.h_time % 1440) // 60).astype(np.int8)
+            self.h_issue_day = self.h_day_abs - self.h_bucket.astype(np.int32)
+        else:
+            self.h_day_abs = None
+            self.h_hour = None
+            self.h_issue_day = None
         # 入样判定**向量化**且不依赖 NaN 语义：两侧都必须是**有限**值。
         # 未写过的格子是 NaN，写了 NaN/inf 的也算缺测——于是 NaN 在这里只有一个
         # 含义（"没有值"），永远不会被下游当成 0.0 参与比较（I4）。
@@ -208,6 +228,19 @@ class PairTable:
         self.d_tmin_ok = np.isfinite(self.d_min_o) & np.isfinite(self.d_min_f)
         self.d_rain_ok = np.isfinite(self.d_rain_o) & np.isfinite(self.d_rain_f)
         self.d_station_all = self._d2all[self.d_station]
+        # 参照网格的整数日序（与逐小时同款，见 `_build_hourly` 的说明）：
+        # 有效日序由 `days`（eval_days 的升序日列表）映射而来，起报日序
+        # = 有效日序 − offset（collect 里 offset 的**定义**就是这一差值）。
+        if self.days:
+            d_abs_lut = np.array(
+                [(-1 if (v := day_index(d)) is None else v) for d in self.days],
+                dtype=np.int32)
+            valid = self.d_day >= 0
+            self.d_day_abs = np.where(valid, d_abs_lut[np.maximum(self.d_day, 0)], -1)
+            self.d_issue_day = self.d_day_abs - self.d_offset.astype(np.int32)
+        else:
+            self.d_day_abs = None
+            self.d_issue_day = None
         key = self.d_model.astype(np.int64) * 1000 + self.d_offset
         self._d_order = np.argsort(key, kind="stable")
         self._d_key_sorted = key[self._d_order]

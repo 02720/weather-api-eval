@@ -524,6 +524,39 @@ def _integrity_summary_cached(snapshots: list[dict]) -> dict:
     return out
 
 
+# 持久化完整性摘要的 schema 号：哈希口径一变就加一，旧缓存自然失效。
+_INTEGRITY_CACHE_SCHEMA = "integrity-v1"
+
+
+def _integrity_summary_persistent(snapshots: list[dict]) -> dict:
+    """报告路径的完整性摘要：**按文件清单指纹落盘缓存**，一次哈希算一遍就够。
+
+    第一性原理：Merkle 根是"这批不可变快照"的函数，而快照是写入即冻结的证据。
+    同一批文件在每天三次的报告里被反复做 `canonical_bytes + SHA-256`（19,720 份
+    实测 4~6 s），得到的是**同一个字符串**——信息量为零，纯属把"可核验"误实现
+    成"每轮重验"。
+
+    正确做法与 `verify` 分工：
+      * `report` 用文件清单指纹（路径 + 大小 + mtime_ns）查落盘摘要，命中即用；
+      * `verify` 仍然逐份重算内容哈希并与清单对拍（那条路径一行未改）——
+        审计强度不降，只是不再让每次都跑的报告替审计付钱。
+
+    命中前再核对一次条数：指纹相同但模型集合被裁剪时（极端情形）宁可重算。
+    """
+    from .storage import (forecast_catalog_digest, load_json_cache,
+                          save_json_cache)
+    digest = forecast_catalog_digest()
+    if digest is not None:
+        key = f"{_INTEGRITY_CACHE_SCHEMA}-{digest}"
+        cached = load_json_cache("integrity", key)
+        if isinstance(cached, dict) and cached.get("n_snapshots") == len(snapshots):
+            return cached
+    out = _integrity_summary_cached(snapshots)
+    if digest is not None:
+        save_json_cache("integrity", f"{_INTEGRITY_CACHE_SCHEMA}-{digest}", out)
+    return out
+
+
 _INTEGRITY_CACHE: dict[tuple[int, ...], tuple[tuple[dict, ...], dict]] = {}
 
 
@@ -4082,6 +4115,251 @@ def _build_reference_index(station_ids, obs_maps, window_days=15,
                            mode=mode, daily_min_hours=daily_min_hours)
 
 
+class _RefGrids:
+    """把（站, 自然日序, 小时）的参照/持续性预物化成 numpy 数组。
+
+    第一性原理：`_temp_reference_stats` 是整份构建里最大的单项热点（全窗口
+    16,177 次格子调用、累计 30 s 以上），但它做的事情**没有任何跨记录的信息**：
+    每条记录把 `(station, valid_iso)` / `(station, issue_iso)` 交给 `hourly_ref`
+    与 `hourly_persist`，后者是两个纯查表函数。也就是说，45 秒里有 44 秒是
+    "把同几百个格子反复查了四百万遍"的解释器开销，不是数学。
+
+    所以这里把同一批查表结果一次性摊成 `[站, 日, 小时]` 数组：格子计算退化成
+    三次整数下标 + 一次 `np.take`。**值逐位相同**——数组里存的就是原函数会返回
+    的那个 float，缺测位置是 NaN（原函数返回 None，调用方 `np.asarray(...,
+    dtype=float)` 之后同样是 NaN，`_ref_stats` 只认 `np.isfinite`，两者等价）。
+
+    只支持 `fixed` / `fixed_trailing`（生产口径）：其余模式（run_anchored /
+    target / issue_trailing）的参照依赖 issue 日的线性外推，格子化收益远小于
+    风险，`build_grids` 直接返回 None，调用方回退逐记录路径。
+    """
+
+    __slots__ = ("day_lo", "day_hi", "ref_h", "persist_h", "ref_d", "persist_d",
+                 "station_names", "station_pos", "ref_type")
+
+    def __init__(self, day_lo: int, day_hi: int, ref_h, persist_h, ref_d,
+                 persist_d, station_names, ref_type: str):
+        self.day_lo = day_lo
+        self.day_hi = day_hi
+        self.ref_h = ref_h
+        self.persist_h = persist_h
+        self.ref_d = ref_d
+        self.persist_d = persist_d
+        self.station_names = station_names
+        self.station_pos = {s: i for i, s in enumerate(station_names)}
+        self.ref_type = ref_type
+
+    @property
+    def n_days(self) -> int:
+        return self.day_hi - self.day_lo + 1
+
+
+def _build_ref_grids(ref_index: _ReferenceIndex, station_names: list[str],
+                     day_lo: int, day_hi: int) -> _RefGrids | None:
+    """按 `_ReferenceIndex` 的现有查表函数预物化参照网格（逐位等价）。
+
+    `station_names` 必须与 PairTable 的 `station_names_all` 同序——下游用
+    `h_station_all` / `d_station_all` 直接做行下标。
+    """
+    if ref_index.mode not in ("fixed", "fixed_trailing"):
+        return None
+    if day_hi < day_lo or not station_names:
+        return None
+    from .timeutil import day_iso
+    n_s = len(station_names)
+    n_d = day_hi - day_lo + 1
+    ref_h = np.full((n_s, n_d, 24), np.nan, dtype=np.float64)
+    persist_h = np.full((n_s, n_d, 24), np.nan, dtype=np.float64)
+    ref_d = np.full((n_s, n_d, 2), np.nan, dtype=np.float64)
+    persist_d = np.full((n_s, n_d, 2), np.nan, dtype=np.float64)
+
+    for s, sid in enumerate(station_names):
+        day_map = ref_index._day_map.get(sid) or {}
+        keys = ref_index._day_keys.get(sid) or []
+        extremes = ref_index._extremes.get(sid) or {}
+        # ---- 固定气候态：纯查表（与 hourly_ref / daily_ref 同一批键） ----
+        for off in range(n_d):
+            day = day_iso(day_lo + off)
+            base = day + "T"
+            for hour in range(24):
+                v = ref_index._fixed_hourly.get((sid, f"{base}{hour:02d}"))
+                if v is not None:
+                    ref_h[s, off, hour] = v
+            for half_i, half in enumerate(("max", "min")):
+                v = ref_index._fixed_daily.get((sid, day, half))
+                if v is not None:
+                    ref_d[s, off, half_i] = v
+        # ---- 持续性：`_persist_hourly` 的等价增量形式 ----
+        # 原实现是"在起报日之前倒着找最近一个含该小时观测的日子"。把日序列
+        # 正着扫一遍、用 last[hour] 记住"最近一次见到的值"，就得到同一个数：
+        # 对每一天 d，`last` 在扫描到 d 之前的时刻恰好等于"d 之前最近的值"。
+        last_h = [np.nan] * 24
+        last_d = [np.nan, np.nan]
+        ki = 0
+        n_keys = len(keys)
+        for off in range(n_d):
+            day = day_iso(day_lo + off)
+            while ki < n_keys and keys[ki] < day:
+                row = day_map.get(keys[ki]) or {}
+                for hour_s, val in row.items():
+                    last_h[int(hour_s)] = val
+                ex = extremes.get(keys[ki])
+                if ex is not None:
+                    last_d[0] = ex[0]
+                    last_d[1] = ex[1]
+                ki += 1
+            persist_h[s, off, :] = last_h
+            persist_d[s, off, 0] = last_d[0]
+            persist_d[s, off, 1] = last_d[1]
+    return _RefGrids(day_lo, day_hi, ref_h, persist_h, ref_d, persist_d,
+                     list(station_names), ref_index.ref_type)
+
+
+def _anomaly_corr_arr(obs: np.ndarray, fcst: np.ndarray, ref: np.ndarray,
+                      st: np.ndarray, mask: np.ndarray,
+                      station_names: list[str], min_group_n: int) -> float | None:
+    """`_anomaly_corr` 的列式等价实现：同一批样本、同一个合并顺序、同一条公式。
+
+    与逐记录版本的唯一差别是"不再构造 list"，判定条件逐条对齐：
+      * `mask[i]`（模型预报有限）——原实现的第一道门；
+      * `ref` 有限（原实现 `rv is None or not np.isfinite(rv)`）；
+      * obs / fcst 不是缺测（原实现 `o is None or f is None`，缺测在数组里是 NaN，
+        所以用 `~isnan`；**不用 isfinite**——原实现允许 ±inf 进相关系数，
+        用了 isfinite 会改变样本集合）。
+    站内顺序 = 原记录顺序（掩膜只过滤不重排）；站与站之间的合并顺序按**站名
+    排序**——原实现是 `sorted(by.items())`，而 Fisher-z 的求和顺序会影响最后
+    几位，不能图省事改成编码顺序。
+    """
+    sel = mask & np.isfinite(ref) & ~np.isnan(obs) & ~np.isnan(fcst)
+    if not sel.any():
+        return None
+    o_all = obs[sel] - ref[sel]
+    f_all = fcst[sel] - ref[sel]
+    codes = st[sel]
+    rs: list[float] = []
+    ns: list[int] = []
+    present = np.unique(codes)
+    order = sorted((int(c) for c in present),
+                   key=lambda c: station_names[c])
+    for c in order:
+        m = codes == c
+        n = int(m.sum())
+        if n < min_group_n:
+            continue
+        o = o_all[m]
+        f = f_all[m]
+        if np.std(o) <= 0 or np.std(f) <= 0:
+            continue
+        rho = float(np.corrcoef(f, o)[0, 1])
+        if not np.isfinite(rho):
+            continue
+        rs.append(max(-0.999, min(0.999, rho)))
+        ns.append(n)
+    if not rs:
+        # 站内样本不足 → 池化（与逐记录版本同一个兜底）；池化顺序 = 各站按
+        # 首次出现次序拼接，那正是"站编码升序 + 站内保持原序"的稳定排序。
+        if int(sel.sum()) < min_group_n:
+            return None
+        idx = np.argsort(codes, kind="stable")
+        o = o_all[idx]
+        f = f_all[idx]
+        if np.std(o) <= 0 or np.std(f) <= 0:
+            return None
+        rho = float(np.corrcoef(f, o)[0, 1])
+        return max(-0.999, min(0.999, rho)) if np.isfinite(rho) else None
+    return _stats.fisher_z_combine(rs, ns)
+
+
+def _temp_reference_stats_grid(pt, idx: np.ndarray, grids: _RefGrids, *,
+                               kind: str, half: str | None, limits,
+                               min_sample: int) -> dict:
+    """`_temp_reference_stats` 的列式快路径：格子内一次数组索引，零 Python 循环。
+
+    `idx` 是该格子在 PairTable 里的行下标（`hourly_cell` / `daily_cell` 的输出，
+    已按原记录序稳定排好）。越界的日期（不在网格覆盖范围）→ NaN，等价于原实现
+    字典查不到时返回 None。
+    """
+    n_days = grids.n_days
+    if kind == "hourly":
+        st = pt.h_station_all[idx]
+        off = pt.h_day_abs[idx] - grids.day_lo
+        oi = pt.h_issue_day[idx] - grids.day_lo
+        bad = (off < 0) | (off >= n_days) | (oi < 0) | (oi >= n_days)
+        off_c = np.clip(off, 0, n_days - 1)
+        oi_c = np.clip(oi, 0, n_days - 1)
+        hour = pt.h_hour[idx].astype(np.int64)
+        ref = grids.ref_h[st, off_c, hour]
+        persist = grids.persist_h[st, oi_c, hour]
+        obs = pt.h_temp_o[idx]
+        fcst = pt.h_temp_f[idx]
+    else:
+        half_i = 0 if half == "max" else 1
+        st = pt.d_station_all[idx]
+        off = pt.d_day_abs[idx] - grids.day_lo
+        oi = pt.d_issue_day[idx] - grids.day_lo
+        bad = (off < 0) | (off >= n_days) | (oi < 0) | (oi >= n_days)
+        off_c = np.clip(off, 0, n_days - 1)
+        oi_c = np.clip(oi, 0, n_days - 1)
+        ref = grids.ref_d[st, off_c, half_i]
+        persist = grids.persist_d[st, oi_c, half_i]
+        if half == "max":
+            obs, fcst = pt.d_max_o[idx], pt.d_max_f[idx]
+        else:
+            obs, fcst = pt.d_min_o[idx], pt.d_min_f[idx]
+    if bad.any():
+        ref = ref.copy()
+        persist = persist.copy()
+        ref[bad] = np.nan
+        persist[bad] = np.nan
+    # 与原实现同一个掩膜定义：只要求**预报侧**有限（观测侧的缺测由
+    # `_ref_stats` 内部的 isfinite 掩膜负责，两处合起来与旧实现逐位一致）
+    fcst_mask = np.isfinite(fcst)
+    stats = _ref_stats(obs, ref, persist, limits, min_sample,
+                       mask=fcst_mask, ref_type=grids.ref_type)
+    stats["r_anom"] = _anomaly_corr_arr(
+        obs, fcst, ref, st, fcst_mask, grids.station_names,
+        _stats.group_min_n(kind))
+    return stats
+
+
+def _temp_reference_stats(recs: list[dict], ref_index: _ReferenceIndex,
+                          kind: str, half: str | None,
+                          limits, min_sample: int) -> dict:
+    """一个温度格子的参照统计 + 异常相关（**逐记录回退路径**）。
+
+    生产主路径已改走 `_temp_reference_stats_grid`（列式 + 参照网格，逐位等价，
+    见 `_RefGrids` 的说明）。本函数保留给非 fixed 口径、时间轴退化与非
+    PairTable 调用方，同时是两条路径对拍时的基准实现。
+    """
+    if kind == "hourly":
+        ref_vals = [ref_index.hourly_ref(r["station"], r["valid_iso"],
+                                         r.get("issue_iso")) for r in recs]
+        persist_vals = [ref_index.hourly_persist(r["station"], r["valid_iso"],
+                                                 r.get("issue_iso")) for r in recs]
+        obs_key, fcst_key = "temp_obs", "temp_fcst"
+    else:
+        ref_vals = [ref_index.daily_ref(r["station"], r["valid_day"], half,
+                                        r.get("issue_iso")) for r in recs]
+        persist_vals = [ref_index.daily_persist(r["station"], r["valid_day"], half,
+                                                r.get("issue_iso")) for r in recs]
+        obs_key = "temp_max_obs" if half == "max" else "temp_min_obs"
+        fcst_key = "temp_max_fcst" if half == "max" else "temp_min_fcst"
+    obs = np.asarray([r.get(obs_key) for r in recs], dtype=float)
+    # skill-v4（P1）：参照与模型误差必须同批样本。旧实现用全部观测算
+    # rmse_ref/mae_ref/acc_ref，模型误差却只在 fcst 有值的行上算；部分覆盖
+    # 的源于是拿“易样本误差”对“全样本参照”。这里用预报有效掩膜锁死同一批行。
+    fcst_mask = np.asarray([
+        isinstance(r.get(fcst_key), (int, float)) and np.isfinite(r.get(fcst_key))
+        for r in recs], dtype=bool)
+    stats = _ref_stats(obs, ref_vals, persist_vals, limits, min_sample,
+                       mask=fcst_mask, ref_type=ref_index.ref_type)
+    stats["r_anom"] = _anomaly_corr(
+        recs, ref_vals, obs_key, fcst_key,
+        min_group_n=_stats.group_min_n(kind),
+        mask=fcst_mask)
+    return stats
+
+
 def _ref_stats(obs, ref, persist, limits, min_sample: int,
                mask: np.ndarray | None = None,
                ref_type: str = "climatology") -> dict:
@@ -4230,37 +4508,6 @@ def _precip_ref_arrays(ref_index: _ReferenceIndex, recs: list[dict],
     return p_cols, np.asarray(means, dtype=float)
 
 
-def _temp_reference_stats(recs: list[dict], ref_index: _ReferenceIndex,
-                          kind: str, half: str | None,
-                          limits, min_sample: int) -> dict:
-    """一个温度格子的参照统计 + 异常相关（点估计路径）。"""
-    if kind == "hourly":
-        ref_vals = [ref_index.hourly_ref(r["station"], r["valid_iso"],
-                                         r.get("issue_iso")) for r in recs]
-        persist_vals = [ref_index.hourly_persist(r["station"], r["valid_iso"],
-                                                 r.get("issue_iso")) for r in recs]
-        obs_key, fcst_key = "temp_obs", "temp_fcst"
-    else:
-        ref_vals = [ref_index.daily_ref(r["station"], r["valid_day"], half,
-                                        r.get("issue_iso")) for r in recs]
-        persist_vals = [ref_index.daily_persist(r["station"], r["valid_day"], half,
-                                                r.get("issue_iso")) for r in recs]
-        obs_key = "temp_max_obs" if half == "max" else "temp_min_obs"
-        fcst_key = "temp_max_fcst" if half == "max" else "temp_min_fcst"
-    obs = np.asarray([r.get(obs_key) for r in recs], dtype=float)
-    # skill-v4（P1）：参照与模型误差必须同批样本。旧实现用全部观测算
-    # rmse_ref/mae_ref/acc_ref，模型误差却只在 fcst 有值的行上算；部分覆盖的
-    # 源于是拿“易样本误差”对“全样本参照”。这里用预报有效掩膜锁死同一批行。
-    fcst_mask = np.asarray([
-        isinstance(r.get(fcst_key), (int, float)) and np.isfinite(r.get(fcst_key))
-        for r in recs], dtype=bool)
-    stats = _ref_stats(obs, ref_vals, persist_vals, limits, min_sample,
-                       mask=fcst_mask, ref_type=ref_index.ref_type)
-    stats["r_anom"] = _anomaly_corr(
-        recs, ref_vals, obs_key, fcst_key,
-        min_group_n=_stats.group_min_n(kind),
-        mask=fcst_mask)
-    return stats
 
 
 # ----------------------------------------------------------------- 报告组装
@@ -4439,6 +4686,22 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     pt = PairTable(hourly, daily, models, station_ids, eval_days_list) \
         if (hourly or daily) else None
 
+    # ---- 参照网格（2026-12 性能轮）----
+    # 参照/持续性只取决于（站, 自然日, 小时），与模型、与格子无关；格子化之后
+    # 每个格子的参照统计从"逐记录两次函数调用"变成"三次整数下标 + 一次取值"。
+    # 网格覆盖范围取有效日与起报日的并集——起报日可能早于窗口起点，漏掉它
+    # 会让窗口头几天的持续性对照静默变成缺测。
+    ref_grids = None
+    if pt is not None and pt.h_day_abs is not None:
+        day_abs_all = [pt.h_day_abs, pt.h_issue_day]
+        if pt.d_day_abs is not None:
+            day_abs_all += [pt.d_day_abs, pt.d_issue_day]
+        day_abs_all = [a for a in day_abs_all if a is not None and a.size]
+        if day_abs_all:
+            lo = min(int(a.min()) for a in day_abs_all)
+            hi = max(int(a.max()) for a in day_abs_all)
+            ref_grids = _build_ref_grids(ref_index, pt.station_names_all, lo, hi)
+
     # ---- 指标计算：先收集全部格子，再一次分派（可并行，见 parallel.py）----
     # 每次 temp_metrics / precip_metrics 调用对应一个 (模型, 天桶, 轨道) 格子，
     # 彼此独立、无共享状态。攒成一批再分派，才能在 runner 的多核上真正并行；
@@ -4536,8 +4799,13 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             add_temp(temp_hourly[m], f"{b}d", (to, tf, limits, min_sample),
                      {"n_eff": ne_t,
                       "groups": _station_groups(recs, "temp_obs", "temp_fcst")},
-                     ref=_temp_reference_stats(recs, ref_index, "hourly", None,
-                                               limits, min_sample))
+                     ref=(_temp_reference_stats_grid(
+                         pt, icell, ref_grids, kind="hourly", half=None,
+                         limits=limits, min_sample=min_sample)
+                         if (ref_grids is not None and icell is not None
+                             and icell.size)
+                         else _temp_reference_stats(recs, ref_index, "hourly",
+                                                    None, limits, min_sample)))
             add_precip(precip_hourly[m], f"{b}d", (ro, rf, thr, min_sample),
                        {"kind": "1h", "graded_levs": HOURLY_GRADED_LEVS,
                         "n_eff": ne_r, "graded_backend": graded_backend,
@@ -4648,20 +4916,30 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             neff_b = (_n_eff_daily_temp_columnar(pt, dcell) if dcell is not None
                       else _n_eff_daily_temp(sub))
             cell = temp_daily[m].setdefault(f"{off}d", {})
+            _dgrid_ok = (ref_grids is not None and dcell is not None
+                         and dcell.size and pt.d_day_abs is not None)
             add_temp(cell, "max",
                      (np.asarray(by_off[off]["max"][0], dtype=float),
                       np.asarray(by_off[off]["max"][1], dtype=float),
                       limits, min_sample),
                      {"n_eff": neff_b, "groups": gmax},
-                     ref=_temp_reference_stats(sub, ref_index, "daily", "max",
-                                               limits, min_sample))
+                     ref=(_temp_reference_stats_grid(
+                         pt, dcell, ref_grids, kind="daily", half="max",
+                         limits=limits, min_sample=min_sample)
+                         if _dgrid_ok
+                         else _temp_reference_stats(sub, ref_index, "daily",
+                                                    "max", limits, min_sample)))
             add_temp(cell, "min",
                      (np.asarray(by_off[off]["min"][0], dtype=float),
                       np.asarray(by_off[off]["min"][1], dtype=float),
                       limits, min_sample),
                      {"n_eff": neff_b, "groups": gmin},
-                     ref=_temp_reference_stats(sub, ref_index, "daily", "min",
-                                               limits, min_sample))
+                     ref=(_temp_reference_stats_grid(
+                         pt, dcell, ref_grids, kind="daily", half="min",
+                         limits=limits, min_sample=min_sample)
+                         if _dgrid_ok
+                         else _temp_reference_stats(sub, ref_index, "daily",
+                                                    "min", limits, min_sample)))
             add_precip(precip_daily[m], f"{off}d",
                        (np.asarray(by_off[off]["rain"][0], dtype=float),
                         np.asarray(by_off[off]["rain"][1], dtype=float),
@@ -4769,7 +5047,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         thr_hourly=thr_hourly, thr_daily=thr_daily,
         gb_hourly=gb_hourly, gb_daily=gb_daily,
         graded_backend=graded_backend, fingerprint=block_fp,
-        ref_index=ref_index)
+        ref_index=ref_index, pt=pt, ref_grids=ref_grids)
     logger.info("分块面板就绪：%d 块（缓存 %d / 重算 %d），用时 %.1fs",
                 len(block_panel["blocks"]),
                 sum(1 for b in block_panel["blocks"] if b.get("cached")),
@@ -4977,7 +5255,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_reliability_exit": float(SCORE_RELIABILITY_EXIT),
             # 日历天分桶的**真实 lead 小时**分布（P10/P50/P90）：同一天桶内部的
             # 实际提前量并不相同，"提前 N 天"不是精确的时效刻度。
-            "lead_hours_profile": _lead_hours_profile(hourly, hourly_lead_days),
+            "lead_hours_profile": _lead_hours_profile(hourly, hourly_lead_days,
+                                                      pt=pt),
             # 参照自身误差随 lead 的曲线（逐天桶）：长时效高分必须能与
             # "参照变差"区分开。
             "reference_profile": reference_profile,
@@ -5255,7 +5534,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             # ---- 可审计性（§7.1）：本轮存档的哈希链根与抓取时刻范围 ----
             # 任何人拿仓库里的快照文件重算一遍，就能验证"这批预报确实在实况之前
             # 封存、且事后未被修改"——把项目最大的护城河从自律升级为可验证。
-            "integrity": _integrity_summary_cached(
+            "integrity": _integrity_summary_persistent(
                 [s for lst in snapshots.values() for s in lst]),
             # 完整性门槛排除的快照数（P0-6）：残缺快照不再与完整快照同权进榜
             "excluded_incomplete": excluded_incomplete,
@@ -6556,7 +6835,8 @@ def _block_source_digest() -> str | None:
         _soft_skill, _skill_value,
         _q_mbe, _q_slope, _q_fbias, _weighted_penalty,
         _ref_stats, _temp_reference_stats, _anomaly_corr,
-        _ReferenceIndex,
+        _ReferenceIndex, _build_ref_grids, _temp_reference_stats_grid,
+        _anomaly_corr_arr,
         temp_score, daily_temp_score, precip_score, _composite_score,
         _track_mean, _clamp100, _station_groups, _farrays, _pool,
         _n_eff_temp_min_lead, _n_eff_rain, _n_eff_daily_temp,
@@ -6839,7 +7119,8 @@ def _block_obs_digest(obs_maps, station_ids, start: str, end: str) -> str | None
 def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
                  limits, min_sample, thr_hourly, thr_daily,
                  gb_hourly, gb_daily, graded_backend,
-                 fingerprint: str, ref_index: _ReferenceIndex | None = None) -> dict:
+                 fingerprint: str, ref_index: _ReferenceIndex | None = None,
+                 pt=None, ref_grids: "_RefGrids | None" = None) -> dict:
     """算出/读出每个 7 天块的全部 (模型, 轨道, 天桶) 格子与证据量。
 
     结构：
@@ -6919,28 +7200,31 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
     ev_h: dict[str, dict[str, set]] = {k: {m: set() for m in models} for k in need}
     ev_d: dict[str, dict[str, set]] = {k: {m: set() for m in models} for k in need}
 
-    for r in hourly:
+    for i, r in enumerate(hourly):
         if r.get("bucket", 0) < 1 or r["model"] not in model_set:
             continue
         k = day_map.get(r["valid_iso"][:10])
         if not k or k not in need:
             continue
         m = r["model"]
-        hgroups[(k, m, int(r["bucket"]) )].append(r)
+        # 存**行下标**而不是记录本身：index 是 PairTable 的行号（同一张 hourly
+        # 列表、同一个顺序），于是参照统计可以直接走列式网格，不必再逐条记录
+        # 做两次函数调用。记录本身按需用 `hourly[i]` 取回，不复制任何 dict。
+        hgroups[(k, m, int(r["bucket"]))].append(i)
         if ((r["temp_obs"] is not None and r["temp_fcst"] is not None)
                 or (r["rain_obs"] is not None and r["rain_fcst"] is not None)):
             days_h[k][m].add(r["valid_iso"][:10])
         if (r["rain_obs"] is not None and r["rain_fcst"] is not None
                 and r["rain_obs"] >= thr_hourly):
             ev_h[k][m].add((r["station"], r["valid_iso"]))
-    for r in daily:
+    for i, r in enumerate(daily):
         if r.get("offset", 0) < 1 or r["model"] not in model_set:
             continue
         k = day_map.get(r["valid_day"])
         if not k or k not in need:
             continue
         m = r["model"]
-        dagroups[(k, m, int(r["offset"]))].append(r)
+        dagroups[(k, m, int(r["offset"]))].append(i)
         if ((r["temp_max_obs"] is not None and r["temp_max_fcst"] is not None)
                 or (r["temp_min_obs"] is not None and r["temp_min_fcst"] is not None)
                 or (r["rain_obs"] is not None and r["rain_fcst"] is not None)):
@@ -6949,12 +7233,22 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
                 and r["rain_obs"] >= thr_daily):
             ev_d[k][m].add((r["station"], r["valid_day"]))
 
+    def _grid_stats(rows, kind: str, half: str | None):
+        """该分组走参照网格；网格不可用（时间轴退化/非 fixed 口径）时返回 None。"""
+        if ref_grids is None or pt is None or not rows:
+            return None
+        idx = np.asarray(rows, dtype=np.int64)
+        return _temp_reference_stats_grid(
+            pt, idx, ref_grids, kind=kind, half=half,
+            limits=limits, min_sample=min_sample)
+
     # ---- 温度指标走并行批处理；降水评分格 numpy 路径直接算 ----
     jobs_t: list[tuple[tuple, dict]] = []
     slots_t: list[tuple[dict, str]] = []
     refs_t: list[dict | None] = []
     computed: dict[str, dict] = {k: {"hourly": {}, "daily": {}} for k in need}
-    for (k, m, b), recs in hgroups.items():
+    for (k, m, b), rows in hgroups.items():
+        recs = [hourly[i] for i in rows]
         cell: dict = {}
         ne_t = _n_eff_temp_min_lead(recs)
         ne_r = _n_eff_rain(recs, thr_hourly, "valid_iso", "lead")
@@ -6964,8 +7258,9 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
                        {"n_eff": ne_t,
                         "groups": _station_groups(recs, "temp_obs", "temp_fcst")}))
         slots_t.append((cell, "t"))
-        refs_t.append(_temp_reference_stats(recs, ref_index, "hourly", None,
-                                            limits, min_sample))
+        _g = _grid_stats(rows, "hourly", None)
+        refs_t.append(_g if _g is not None else _temp_reference_stats(
+            recs, ref_index, "hourly", None, limits, min_sample))
         cell["p"] = _precip_score_cell(
             ro, rf, thr_hourly, min_sample, ne_r,
             gb_hourly, amt_floor=SCORE_AMT_FLOOR_HOURLY,
@@ -6974,7 +7269,8 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
                                             V9_HOURLY_THRESHOLDS)
                         if is_v9_family() else None))
         computed[k]["hourly"].setdefault(m, {})[str(b)] = cell
-    for (k, m, off), recs in dagroups.items():
+    for (k, m, off), rows in dagroups.items():
+        recs = [daily[i] for i in rows]
         cell = {}
         ne_t = _n_eff_daily_temp(recs)
         ne_r = _n_eff_rain(recs, thr_daily, "valid_day", "offset")
@@ -6985,8 +7281,9 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
                            {"n_eff": ne_t,
                             "groups": _station_groups(recs, oka, okb)}))
             slots_t.append((cell.setdefault(half, {}), "x"))  # 占位，见下方替换
-            refs_t.append(_temp_reference_stats(recs, ref_index, "daily", half,
-                                                limits, min_sample))
+            _g = _grid_stats(rows, "daily", half)
+            refs_t.append(_g if _g is not None else _temp_reference_stats(
+                recs, ref_index, "daily", half, limits, min_sample))
         ro, rf = _pool(recs, ("rain_obs", "rain_fcst"))
         cell["p"] = _precip_score_cell(
             ro, rf, thr_daily, min_sample, ne_r,
@@ -7937,20 +8234,45 @@ def _apply_lead_weights(W, S: np.ndarray, name: str, K: int, H: int, D: int):
     return base * (lw / typ[None, :])
 
 
-def _lead_hours_profile(hourly: list[dict], days: int) -> dict:
+def _lead_hours_profile(hourly: list[dict], days: int,
+                        pt: "PairTable | None" = None) -> dict:
     """每个"提前 N 天"桶里**真实 lead 小时**的分布（P10/P50/P90）。
 
     日历天分桶是粗粒度的：同一"提前 3 天"桶里，实际提前量可能从 48h 到 71h。
     页面上的"提前 N 天"因此不是一个精确的时效刻度。这里把每个桶的真实小时
     分布发布出来，读者能判断"第 3 天"到底是 60h 还是 70h（发现 13 的缓解披露）。
+
+    实现（2026-12 性能轮）：旧版对每个桶 `sorted(全部 lead)`，在 430 万条记录
+    上是 O(n log n) 的纯 Python 排序，而 lead 是范围有限的整数（≤ 384）。改用
+    计数排序：`np.bincount` 出频数、前缀和定位分位下标。分位定义不变
+    （`vals[int(q × (n−1))]`，取值 = 升序序列的第 i 个），故结果逐位相同。
     """
+    if pt is not None and pt.h_lead is not None and pt.h_lead.size:
+        lead = pt.h_lead
+        bucket = pt.h_bucket
+        out: dict[str, dict] = {}
+        max_lead = int(lead.max()) + 1 if lead.size else 1
+        for b in range(1, days + 1):
+            v = lead[bucket == b]
+            if v.size == 0:
+                continue
+            counts = np.bincount(v, minlength=max_lead)
+            cum = np.cumsum(counts)
+            n = int(v.size)
+            vals = []
+            for q in (0.10, 0.50, 0.90):
+                i = int(q * (n - 1))
+                vals.append(int(np.searchsorted(cum, i + 1, side="left")))
+            out[f"{b}d"] = {"n": n, "p10_h": vals[0], "p50_h": vals[1],
+                            "p90_h": vals[2]}
+        return out
     by_day: dict[int, list[int]] = defaultdict(list)
     for r in hourly:
         b = int(r.get("bucket") or 0)
         lead = r.get("lead")
         if 1 <= b <= days and isinstance(lead, (int, float)):
             by_day[b].append(int(lead))
-    out: dict[str, dict] = {}
+    out = {}
     for b in range(1, days + 1):
         vals = sorted(by_day.get(b) or [])
         if not vals:
@@ -9583,9 +9905,142 @@ def build_report(station_ids, models, eval_cfg, start_dt, end_dt,
     "装载 config 的 λ / gain / 门槛 + 用它们算完整份报告"变成临界区。没有它，
     同进程并发构建（服务化、并行测试、边渲染边重算）会交错修改模块级评分参数，
     产出无法从任何一份 meta 复算的混合口径报告。
+
+    ---- 结果级物化（2026-12 性能轮）----
+    `build_report` 是一个**纯函数**：它的全部输入是（窗口, 站/模型集合, 评分配置,
+    data/ 下的文件内容, 代码）。`meta.generated_at` 取的是 `floor_to_hour(end_dt)`
+    而不是墙钟，所以同一批输入必然产出同字节的结论——这一点由 `tests/baseline`
+    的 golden 对拍长期锁定。
+
+    既然输出是输入的纯函数，而每天三次的报告里输入几乎不变（新增几十份快照），
+    那么"重算 93 个有效日"本身就是重复劳动。于是这里做**内容寻址的结果缓存**：
+    键 = 窗口 + 集合 + 配置 + 数据文件清单指纹 + 源码指纹；命中直接反序列化。
+
+    纪律（三条都不许松）：
+      * 键里包含**源码指纹**：改任何一行评分/配对代码，缓存立刻失效；
+      * 键里包含**数据清单指纹**（路径 + 大小 + mtime_ns）：任何新增/回改/
+        替换都会失效；宁可误 miss 多算一次，绝不误命中给旧结论；
+      * `WEATHER_EVAL_NO_RESULT_CACHE=1` 可整体关闭（CI 对拍、审计复算用它）。
     """
+    cache_key = None
+    if _result_cache_enabled():
+        try:
+            cache_key = _report_cache_key(station_ids, models, eval_cfg,
+                                          start_dt, end_dt, period_label,
+                                          is_monthly)
+        except Exception as exc:                  # pragma: no cover - 兜底
+            logger.warning("结果缓存键计算失败，本轮全量重算：%s", exc)
+            cache_key = None
+        if cache_key is not None:
+            from .storage import load_json_cache
+            hit = load_json_cache("report", cache_key, max_entries=6)
+            if isinstance(hit, dict) and hit.get("_cache_schema") == \
+                    _REPORT_CACHE_SCHEMA and isinstance(hit.get("report"), dict):
+                logger.info("报告结果缓存命中（%s…），跳过全量重算", cache_key[:12])
+                return hit["report"]
     with _SCORE_PARAMS_LOCK:
         report = _build_report_unlocked(
             station_ids, models, eval_cfg, start_dt, end_dt,
             period_label, is_monthly=is_monthly)
+    if cache_key is not None:
+        from .storage import save_json_cache
+        save_json_cache("report", cache_key,
+                        {"_cache_schema": _REPORT_CACHE_SCHEMA, "report": report},
+                        max_entries=6)
     return report
+
+
+# 结果缓存 schema 号：结论结构一变就加一（旧缓存自然不再被认作命中）。
+_REPORT_CACHE_SCHEMA = "report-cache-v1"
+_REPORT_CACHE_DISABLE_ENV = "WEATHER_EVAL_NO_RESULT_CACHE"
+_SOURCE_DIGEST: str | None = None
+
+
+def _result_cache_enabled() -> bool:
+    import os as _os
+    return not str(_os.environ.get(_REPORT_CACHE_DISABLE_ENV, "")).strip()
+
+
+def _source_tree_digest() -> str:
+    """`src/weather_eval` 全部源码 + 模板 + `config/` 的内容指纹（进程内只算一次）。
+
+    为什么取整棵树的**内容**而不是 `inspect.getsource` 的那批函数：结果缓存的
+    失效边界必须覆盖"任何可能改变报告字节的代码"，而 `collect`、`_preload`、
+    排序、渲染前的组装都在别的函数里。内容哈希约 2 MB，一次 ~5 ms——比一次
+    误命中便宜六个数量级。
+
+    `config/` 必须在里面：`meta.provenance.code_dirty` 的判定范围正是
+    `git status -- src config`，配置改动会翻转它；若只哈希 `src/`，一份在干净
+    工作区产出的缓存会在配置被改后继续自称 `code_dirty: false`。
+    """
+    global _SOURCE_DIGEST
+    if _SOURCE_DIGEST is not None:
+        return _SOURCE_DIGEST
+    import hashlib
+    from pathlib import Path as _Path
+    pkg = _Path(__file__).resolve().parent
+    roots = [(pkg, pkg), (pkg.parents[1] / "config", pkg.parents[1])]
+    h = hashlib.sha256()
+    for base, rel_base in roots:
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*")):
+            if not p.is_file() or p.suffix not in (".py", ".j2", ".yaml", ".yml",
+                                                  ".json", ".toml"):
+                continue
+            h.update(str(p.relative_to(rel_base)).encode("utf-8"))
+            h.update(b"\0")
+            h.update(p.read_bytes())
+            h.update(b"\0")
+    _SOURCE_DIGEST = h.hexdigest()[:32]
+    return _SOURCE_DIGEST
+
+
+def _report_cache_key(station_ids, models, eval_cfg, start_dt, end_dt,
+                      period_label: str, is_monthly: bool) -> str | None:
+    """结果缓存键：窗口 + 集合 + 配置 + 数据清单 + 源码指纹。"""
+    import hashlib
+    import json as _json
+    from .storage import forecast_catalog_digest
+    from .timeutil import iso as _iso
+    payload = {
+        "schema": _REPORT_CACHE_SCHEMA,
+        "window": [_iso(start_dt), _iso(end_dt), str(period_label),
+                   bool(is_monthly)],
+        "stations": list(station_ids),
+        "models": list(models),
+        "eval": eval_cfg,
+        "source": _source_tree_digest(),
+    }
+    try:
+        blob = _json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":"), default=str)
+    except (TypeError, ValueError):
+        return None
+    h = hashlib.sha256(blob.encode("utf-8"))
+    fc = forecast_catalog_digest()
+    if fc is None:
+        return None
+    h.update(fc.encode("ascii"))
+    obs = _obs_catalog_digest()
+    h.update(obs.encode("ascii"))
+    return h.hexdigest()
+
+
+def _obs_catalog_digest() -> str:
+    """`data/obs` 的清单指纹（与预报侧同款：路径 + 大小 + mtime_ns）。"""
+    import hashlib
+    from .storage import _root
+    base = _root() / "obs"
+    h = hashlib.sha256()
+    rows: list[tuple[str, int, int]] = []
+    if base.exists():
+        for p in sorted(base.rglob("*.json")):
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            rows.append((str(p.relative_to(base)), st.st_size, st.st_mtime_ns))
+    for rel, size, mtime in sorted(rows):
+        h.update(f"{rel}\0{size}\0{mtime}\n".encode("utf-8"))
+    return h.hexdigest()

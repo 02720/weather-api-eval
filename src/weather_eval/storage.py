@@ -209,6 +209,77 @@ def _atomic_write_json(path: Path, obj: Any, indent: int | None = 2) -> None:
             os.remove(tmp)
 
 
+# ------------------------------------------------- 派生缓存（可删、可重建）
+# 这三样东西都是**派生物**，不是证据：文件清单指纹、快照哈希摘要、报告结果。
+# 它们全部落在 `data/cache/`（.gitignore 覆盖），删掉之后一切照旧重算。
+# 纪律：缓存命中只允许"跳过重复劳动"，绝不改变任何对外数字；键里必须包含
+# 全部输入指纹，任何输入变化都使缓存失效（宁可多算一次，绝不给旧结论）。
+_CACHE_DIRNAME = "cache"
+
+
+def cache_root() -> Path:
+    return _root() / _CACHE_DIRNAME
+
+
+def forecast_catalog_digest() -> str | None:
+    """`data/forecasts` 的**文件清单指纹**：路径 + 大小 + mtime_ns 的 SHA-256。
+
+    为什么不是内容哈希：报告路径要判断的是"这批文件与上次是否同一批"，
+    而内容哈希正是我们想省掉的那 6 秒。mtime/size 变化只会造成**误miss**
+    （多算一次，结论正确），不会造成误命中；真正的完整性核对仍由 `verify`
+    按内容重算（那条路径一行未改）。
+    """
+    import hashlib
+    base = _root() / "forecasts"
+    if not base.exists():
+        return None
+    h = hashlib.sha256()
+    rows: list[tuple[str, int, int]] = []
+    for dirpath, _dirnames, filenames in os.walk(base):
+        for name in filenames:
+            p = Path(dirpath) / name
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            rows.append((str(p.relative_to(base)), st.st_size, st.st_mtime_ns))
+    rows.sort()
+    for rel, size, mtime in rows:
+        h.update(f"{rel}\0{size}\0{mtime}\n".encode("utf-8"))
+    return h.hexdigest()
+
+
+def load_json_cache(kind: str, digest: str, max_entries: int = 4) -> Any | None:
+    """读派生 JSON 缓存；缺失/损坏/版本不符一律返回 None（回退重算）。"""
+    path = cache_root() / kind / f"{digest}.json"
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def save_json_cache(kind: str, digest: str, obj: Any,
+                    max_entries: int = 4) -> None:
+    """写派生 JSON 缓存，并把同类旧条目裁到 `max_entries` 条。
+
+    写失败（只读挂载/配额）只打日志，绝不让报告失败——缓存是加速器，不是依赖。
+    """
+    path = cache_root() / kind / f"{digest}.json"
+    try:
+        _atomic_write_json(path, obj, indent=None)
+    except OSError as e:
+        logger.warning("派生缓存写入失败（%s/%s）：%s", kind, digest[:12], e)
+        return
+    try:
+        entries = sorted(path.parent.glob("*.json"),
+                         key=lambda p: p.stat().st_mtime_ns, reverse=True)
+        for old in entries[max_entries:]:
+            old.unlink()
+    except OSError:
+        pass
+
+
 # ------------------------------------------------------------------ 观测
 def save_obs(station_id: str, records: list[dict]) -> int:
     """把一批观测记录合并写入该站当月文件，按时间键去重；返回新增/更新的条数。
