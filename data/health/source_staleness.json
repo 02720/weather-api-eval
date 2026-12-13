@@ -1,7 +1,5 @@
 {
-  "generated_at": "2026-12-13T13:05:28",
+  "generated_at": "2026-12-13T13:17:15",
   "stale_hours": 30,
-  "stale_sources": [
-    "cma_gowfs_v1"
-  ]
+  "stale_sources": []
 }
