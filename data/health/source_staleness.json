@@ -1,5 +1,7 @@
 {
-  "generated_at": "2026-12-13T17:30:37",
+  "generated_at": "2026-12-14T03:53:29",
   "stale_hours": 30,
-  "stale_sources": []
+  "stale_sources": [
+    "cma_ndfs"
+  ]
 }
