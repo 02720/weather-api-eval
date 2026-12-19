@@ -748,10 +748,14 @@
       n-加权先累加、最后作比；覆盖不进分，另发 PQS_full。{% else %}「综合分」由温度 {{ score_temp_parts|length }} 项 + 降水 {{ score_precip_parts|length }} 项指标加权而成，先把每一档提前量的
       难度统一扣掉再比——能报 3 天的和能报 15 天的同榜也公平。{% endif %}
       {% if report.meta.get('score_scheme') in ['skill-v3', 'skill-v4'] %}<b>50 = 与过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均一样（无技巧），100 = 完美；低于 50 = 比气候平均差。</b>{% endif %}
-      {% if v13_family %}{% set _sc13 = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「Q 综合实力分」：<code>Q = 50 + 50·clip(ΣW·SS/ΣW)</code>（α={{ '%.0f%%'|format((report.meta.get('score_v13') or {}).get('alpha', 0.5) * 100) }}）。
+      {% if v13_family %}{% set _sc13 = (lb_all | selectattr('score') | map(attribute='score') | list) %}{% if report.meta.get('score_v14') %}<b>总榜这一列是「Q 综合实力分（skill-v14）」：<code>Q = 50 + 50·g(Y)</code>（α={{ '%.0f%%'|format((report.meta.get('score_v14') or {}).get('alpha', 0.5) * 100) }}）。
+      <code>Y</code> 是双线性可预报性包络 <code>y = β_c + λ_ℓ·θ_m</code> 对齐后的<b>目标考卷期望对数技能</b>：温度用诚实因果参照（最新观测+日变化订正 / 前 15 天气候态逐时效混合，无未来信息），降水用设计队列池化基率（晴雨 Brier 技能）与湿域对数误差相对"永远报干"（含对称总量偏差惩罚）。
+      <b>50 = 打平参照，100 = 完美</b>；负半轴光滑压缩到 0，<b>无硬地板</b>；覆盖只进 <code>service_score</code>，不乘进实力；设计队列冻结，增删非设计源分数逐位不变。
+      档位是<b>统计上不可分辨的集合</b>（相邻配对差 90% 区间跨 0 ⇒ 同名次同档），另做 Holm-Bonferroni 校正。
+      {% else %}<b>总榜这一列是「Q 综合实力分」：<code>Q = 50 + 50·clip(ΣW·SS/ΣW)</code>（α={{ '%.0f%%'|format((report.meta.get('score_v13') or {}).get('alpha', 0.5) * 100) }}）。
       <code>SS</code> 是逐案例技能 <code>1 − ℓ/ℓ_ref</code>，参照 <code>ℓ_ref</code> 是<b>同一份考卷上的一把尺子</b>（气候态/持续性/气候概率中更强的那个，与提交源无关）。
       <b>50 = 打平免费参照，100 = 完美，0 = 相对损失 ≥2 倍</b>；覆盖只出现在 <code>Q_lb</code>（实用下界，只减不增），不乘进实力。
-      档位不是"每 2 分一档"，而是<b>统计上不可分辨的集合</b>（分差 &lt; 0.5 且配对差区间跨 0 ⇒ 同名次）。
+      档位不是"每 2 分一档"，而是<b>统计上不可分辨的集合</b>（分差 &lt; 0.5 且配对差区间跨 0 ⇒ 同名次）。{% endif %}
       {% elif false %}{% set _sc12 = (lb_all | selectattr('score') | map(attribute='score') | list) %}<b>总榜这一列是「AFS 同台实力分」：<code>AFS = 50 + C·(A_covered−50)</code>（α={{ '%.0f%%'|format((report.meta.get('score_v12') or {}).get('alpha', 0.5) * 100) }}）。
       温度用 MSE 相对气候参照的技能，降水用多阈值类平衡晴雨决策分（含频率偏差护栏与独立事件阈值权重）加雨量 MAE 技能；
       <b>50 = 打平气候态</b>，100 = 完美，0 = 最差；缺报/短时效按 50 计入，晚接入用同台桥接校正。
