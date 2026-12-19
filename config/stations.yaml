@@ -115,8 +115,43 @@ stations:
     zmtq_city_id: "01011016"   # 最美天气行政区码（万宁市；geo 接口按站坐标解析，2026-10-25 实测）
 
 eval:
-  # 两套保留口径：skill-v13（默认，单榜实力分 Q）与 skill-v9（proper-loss 综合分）。
-  score_scheme: skill-v13
+  # 三套保留口径：skill-v14（默认，同一份考卷上的综合实力分 Q）、
+  # skill-v13（2026-12 旧口径，供回放）与 skill-v9（proper-loss 综合分）。
+  score_scheme: skill-v14
+  # —— skill-v14：诚实因果参照 + 双线性可预报性包络对齐 + 池化基率 + 无硬地板 ——
+  score_v14_beta_occ: 0.70
+  score_v14_full_leads: 16
+  score_v14_lead_half_life_days: 3.5
+  score_v14_min_rank_blocks: 3
+  score_v14_tie_min_gap: 0.0           # 档位由配对差 90% 区间是否跨 0 决定
+  score_v14_display_gain: 0.2          # 1 个设计队列标准差 ≈ 10 分
+  score_v14_amt_vol_lambda: 0.5        # 雨量总量偏差惩罚系数
+  score_v14_amt_vol_floor_frac: 0.05
+  score_v14_amt_wet_shrink_k: 8.0
+  score_v14_temp_w_rmse: 0.65
+  score_v14_temp_w_mae: 0.35
+  # 冻结设计队列（16 个全覆盖源；换队列 = 换尺子，必须升版）
+  score_v14_design_models:
+    - ecmwf_ifs
+    - ecmwf_ifs025
+    - ecmwf_aifs025_single
+    - ncep_gfs_global
+    - ncep_aigfs025
+    - best_match
+    - jma_gsm
+    - caiyun_v2_6
+    - qweather_v1
+    - tj_km_fusion
+    - tj_t2
+    - tj_t2_early
+    - tj_t1
+    - tj_t1h_ai
+    - fuxi_c88
+    - accuweather_v1
+  # 冻结维度尺度（2026-08-24～12-13 标定窗标定；两维发布分跨源 SD 相等）
+  score_v14_scale_temp: 0.121039
+  score_v14_scale_precip: 0.304015
+  # —— skill-v13（旧口径，供历史回放） ——
   score_v13_beta_occ: 0.70            # 降水维：晴雨判别 vs 雨量量级
   score_v13_full_leads: 16
   score_v13_lead_half_life_days: 3.5

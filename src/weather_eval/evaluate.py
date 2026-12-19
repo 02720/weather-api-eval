@@ -2332,11 +2332,11 @@ PRECIP_SCALE_NORM: dict[str, dict[str, float]] = {
               "ord_skill": 1.9957007889, "grade_ets": 2.1671299494},
 }
 
-SCORE_SCHEME = "skill-v13"
+SCORE_SCHEME = "skill-v14"
 SCORE_SKILL_K = 1.535
 SCORE_SKILL_CENTER = 50.0
 #: 可以**选择**的评分口径（`apply_score_scheme` 的白名单，含历史回放名）。
-KNOWN_SCHEMES = ("skill-v9", "skill-v13")
+KNOWN_SCHEMES = ("skill-v9", "skill-v13", "skill-v14")
 #: **"指标加权"血统**的判定：凡"软压缩 / 13 项换算 / 降水族内归一 / α 合成 /
 #: 展示增益 / 桶内名次分 R"这些单格机制，都只属于 v5…v12 这条血统。
 #: skill-v13 不在其中——它的 Q 由 `score_v13` 直接从 proper 损失聚合，
@@ -2351,8 +2351,20 @@ SKILL_SCHEMES = ("skill-v9",)
 
 
 def is_v13_family(scheme: str | None = None) -> bool:
-    """当前口径是否是 **skill-v13**（单榜实力分 ``Q``）。"""
-    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v13"
+    """当前口径是否是 **skill-v13 / skill-v14**（单榜实力分 ``Q`` 血统）。
+
+    v14 与 v13 共用同一套缓存格充分统计量（温度 rmse/mae/ref、降水 v9 计数
+    与湿域对数误差）和同一套单榜发布结构；区别只在聚合层。因此凡"单榜 Q"
+    的机制判定（格子是否落 v9 原料、页面是否按 Q 列展示、冠军卡是否用配对
+    差分）都对两者成立。
+    """
+    s = SCORE_SCHEME if scheme is None else scheme
+    return s in ("skill-v13", "skill-v14")
+
+
+def is_v14_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v14**（同一份考卷上的综合实力分）。"""
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v14"
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
@@ -2508,9 +2520,9 @@ def apply_frozen_rank_scale(scale: dict | None) -> None:
 
 
 def apply_score_scheme(scheme: str | None) -> None:
-    """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v13`。"""
+    """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v14`。"""
     global SCORE_SCHEME
-    s = str(scheme or "skill-v13").strip().lower()
+    s = str(scheme or "skill-v14").strip().lower()
     if s not in KNOWN_SCHEMES:   # 白名单 ≠ 机制血统，见 `SKILL_SCHEMES`
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
@@ -5186,6 +5198,21 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     reference_profile = _reference_profile(
         block_panel, block_panel["blocks"], hourly_lead_days, daily_max_offset)
 
+    # skill-v14：诚实因果参照表 + 降水干参照，只读观测、源无关、池无关。
+    v14_refs = None
+    if is_v14_family():
+        from .reference_v14 import build_honest_reference
+        _t_ref = _time.perf_counter()
+        _temp_ref, _amt_ref = build_honest_reference(
+            station_ids, obs_maps, block_panel["blocks"],
+            max_leads=max(int(hourly_lead_days), int(daily_max_offset)),
+            wet_hourly_mm=float(thr_hourly),
+            wet_daily_mm=float(thr_daily))
+        v14_refs = (_temp_ref, _amt_ref)
+        logger.info("v14 诚实参照表就绪：%d 时效，用时 %.1fs",
+                    max(int(hourly_lead_days), int(daily_max_offset)),
+                    _time.perf_counter() - _t_ref)
+
     # 三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
     _t_res = _time.perf_counter()
     difficulty_window: dict[str, dict] = {}
@@ -5199,7 +5226,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         min_col_frac=min_col_frac, ridge=ridge, long_tail_board=long_tail,
         daily_track_weight=daily_track_weight,
         model_issue=model_issue, m_eff=holm_m_eff, pt=pt,
-        eval_cfg=eval_cfg)
+        eval_cfg=eval_cfg, v14_refs=v14_refs)
     logger.info("分块三榜（含 bootstrap）用时 %.1fs",
                 _time.perf_counter() - _t_res)
     for name, rows in resolution_out["boards"].items():
@@ -5372,6 +5399,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "score_v9": (v9_out.get("meta") if v9_out else None),
             # skill-v13：单榜实力分 Q（参照链/阈值权重/收缩/并列纪律全部披露）。
             "score_v13": ((resolution_out.get("v13") or {}).get("meta")
+                          if isinstance(resolution_out, dict) else None),
+            # skill-v14：同一份考卷上的综合实力分（诚实参照/双线性对齐/池化基率）。
+            "score_v14": ((resolution_out.get("v14") or {}).get("meta")
                           if isinstance(resolution_out, dict) else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
@@ -7045,9 +7075,15 @@ def _block_scoring_fingerprint(eval_cfg: dict, models: list[str],
         "board_cell_weighting", "min_cell_neff", "board_min_col_frac",
         "board_ridge",
     )
+    eval_fp = {k: eval_cfg.get(k) for k in keys}
+    # skill-v14 只改聚合层：它消费的格子充分统计量与 v13 逐位相同（温度
+    # rmse/mae/ref，降水 v9 计数 / sum_* / amt_log_err），因此两者共享同一份
+    # 块缓存；换口径不应触发 16 个历史块从原始快照全量重算。
+    if eval_fp.get("score_scheme") == "skill-v14":
+        eval_fp["score_scheme"] = "skill-v13"
     payload = {
         "code": code_fp,
-        "eval": {k: eval_cfg.get(k) for k in keys},
+        "eval": eval_fp,
         "models": list(models),
         "stations": list(station_ids),
         "schema": _BLOCK_SCHEMA,
@@ -8492,7 +8528,16 @@ def _overlay_v13_rows(rows: list[dict], scores: dict[str, dict]) -> None:
         r["score_raw"] = s.get("score_raw")
         r["q_cond"] = s.get("q_cond")
         r["q_lb"] = s.get("q_lb")
-        r["service_score"] = s.get("q_lb")
+        r["q_shrunk"] = s.get("q_shrunk")
+        r["score_shrunk"] = s.get("score_shrunk")
+        r["p_adj_vs_top"] = s.get("p_adj_vs_top")
+        r["dimension_y_temp"] = s.get("dimension_y_temp")
+        r["dimension_y_precip"] = s.get("dimension_y_precip")
+        # v14：service_score 是覆盖折扣后的服务效用；q_lb 是 90% 置信下界。
+        # 两者语义不同，不能再用 q_lb 覆盖 service_score。
+        r["service_score"] = (s.get("service_score")
+                              if s.get("service_score") is not None
+                              else s.get("q_lb"))
         r["temp_score"] = s.get("temp_score")
         r["precip_score"] = s.get("precip_score")
         r["temp_skill"] = s.get("temp_skill")
@@ -8653,7 +8698,8 @@ def _resolution_boards_blocks(
         by_model, daily_by_model, thr_daily, thr_hourly, min_sample,
         gate_limits, bootstrap_runs, cell_weighting, min_cell_neff,
         min_col_frac, ridge, long_tail_board, daily_track_weight,
-        model_issue, m_eff=None, pt=None, eval_cfg: dict | None = None) -> dict:
+        model_issue, m_eff=None, pt=None, eval_cfg: dict | None = None,
+        v14_refs: tuple | None = None) -> dict:
     """方案 A 的三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
 
     S(m, (块, 天桶)) = α_m + β_(块,天桶) + ε
@@ -8668,7 +8714,50 @@ def _resolution_boards_blocks(
     v9_out = None
     v9_cfg = None
     v13_out = None
-    if is_v13_family():
+    v14_out = None
+    if is_v14_family():
+        from .score_v14 import V14Config, score_panel as _score_panel_v14
+        _v14 = (eval_cfg or {})
+        _scales = {}
+        for _k in ("score_v14_scale_temp", "score_v14_scale_precip"):
+            _v = _v14.get(_k)
+            try:
+                _scales[_k] = float(_v) if _v is not None else None
+            except (TypeError, ValueError):
+                _scales[_k] = None
+        _design = _v14.get("score_v14_design_models")
+        if not _design:
+            from .score_v14 import DEFAULT_DESIGN_MODELS
+            _design = list(DEFAULT_DESIGN_MODELS)
+        v14_cfg = V14Config(
+            alpha=float(SCORE_COMPOSITE_ALPHA),
+            beta_occ=float(_v14.get("score_v14_beta_occ", 0.7)),
+            lead_half_life_days=float(
+                _v14.get("score_v14_lead_half_life_days", 3.5)),
+            full_leads=int(_v14.get("score_v14_full_leads", 16)),
+            min_rank_blocks=int(
+                _v14.get("score_v14_min_rank_blocks", 3)),
+            tie_min_gap=float(_v14.get("score_v14_tie_min_gap", 0.0)),
+            display_gain=float(_v14.get("score_v14_display_gain", 0.2)),
+            scale_temp=_scales.get("score_v14_scale_temp"),
+            scale_precip=_scales.get("score_v14_scale_precip"),
+            amt_vol_lambda=float(_v14.get("score_v14_amt_vol_lambda", 0.5)),
+            amt_vol_floor_frac=float(
+                _v14.get("score_v14_amt_vol_floor_frac", 0.05)),
+            amt_wet_shrink_k=float(
+                _v14.get("score_v14_amt_wet_shrink_k", 8.0)),
+            temp_w_rmse=float(_v14.get("score_v14_temp_w_rmse", 0.65)),
+            temp_w_mae=float(_v14.get("score_v14_temp_w_mae", 0.35)),
+            min_sample=int(min_sample),
+            bootstrap_runs=int(max(100, bootstrap_runs)),
+        )
+        _tref, _aref = (v14_refs if v14_refs else (None, None))
+        v14_out = _score_panel_v14(
+            panel, models, H, D, v14_cfg,
+            design_models=list(_design), temp_ref=_tref, amt_ref=_aref)
+        # 下游发布/覆盖层按单榜 Q 的统一结构读取 `v13` 槽位；v14 复用同一槽位。
+        v13_out = v14_out
+    elif is_v13_family():
         from .score_v13 import V13Config, score_panel as _score_panel_v13
         _v13 = (eval_cfg or {})
         v13_cfg = V13Config(
@@ -8988,6 +9077,15 @@ def _resolution_boards_blocks(
     boot_out: dict[str, dict] = {}
     holm_family: dict[str, int | None] = {}
     for name in _BOARD_ORDER:
+        if v13_out is not None:
+            # 单榜 Q（skill-v13 / v14）自带配对块 bootstrap（在 score_panel 内
+            # 重估模型并给出 CI / P(top-k) / 档位 / Holm 校正）；下面这套旧
+            # rank_score bootstrap 的结果随后会被 `_overlay_v13_rows` 全部覆盖，
+            # 跑它纯属浪费（实测 3 张榜 × 500 次约 60~90 s）。跳过，并把
+            # 中心差置 0（v13/v14 的 CI 中心就是点估计本身）。
+            for r in rows_by_board[name]:
+                r["bootstrap_center_delta"] = 0.0
+            continue
         d = designs[name]
         S = d["S"]
         W = d["W_cell"] if d["W_cell"] is not None else np.where(
@@ -9153,6 +9251,7 @@ def _resolution_boards_blocks(
               for name in _BOARD_ORDER})),
         "v9": v9_out,
         "v13": v13_out,
+        "v14": v14_out,
     }
 
 

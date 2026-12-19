@@ -12,7 +12,9 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v13",      # 评分口径唯一生产缺省（2026-12 单榜实力分 Q）。
+    "score_scheme": "skill-v14",      # 评分口径唯一生产缺省（2026-12 单榜实力分 Q）。
+                                       # v14 修复 v13 的参照方向/未来泄漏/覆盖重归一/
+                                       # 零事件满分/地板截断/池依赖；v13 保留供回放。
                                        # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
                                        # 漏传 stations.yaml 就会静默跑出旧口径。
                                        # 归档月报按各自 meta.score_scheme 回放，
@@ -34,6 +36,34 @@ DEFAULT_EVAL = {
     "score_v13_ref_base_rate_prior": 30.0,
     "score_v13_min_rank_blocks": 3,
     "score_v13_tie_min_gap": 0.5,
+    # ---- skill-v14（2026-12）同一份考卷上的综合实力分 Q ----
+    # Q = 50 + 50·g(Y)：诚实因果参照 + 双线性可预报性包络对齐 + 池化基率 +
+    # 无硬地板软映射；设计队列冻结，增删非设计源逐位不变。
+    "score_v14_beta_occ": 0.70,
+    "score_v14_full_leads": 16,
+    "score_v14_lead_half_life_days": 3.5,
+    "score_v14_min_rank_blocks": 3,
+    "score_v14_tie_min_gap": 0.0,
+    "score_v14_display_gain": 0.2,
+    "score_v14_amt_vol_lambda": 0.5,
+    "score_v14_amt_vol_floor_frac": 0.05,
+    "score_v14_amt_wet_shrink_k": 8.0,
+    "score_v14_temp_w_rmse": 0.65,
+    "score_v14_temp_w_mae": 0.35,
+    # 冻结设计队列（16 个全覆盖源）：决定考卷、参照、基率、格效应与尺度。
+    # 换设计队列 = 换尺子，必须升版。
+    "score_v14_design_models": [
+        "ecmwf_ifs", "ecmwf_ifs025", "ecmwf_aifs025_single",
+        "ncep_gfs_global", "ncep_aigfs025", "best_match", "jma_gsm",
+        "caiyun_v2_6", "qweather_v1", "tj_km_fusion", "tj_t2",
+        "tj_t2_early", "tj_t1", "tj_t1h_ai", "fuxi_c88",
+        "accuweather_v1",
+    ],
+    # 冻结维度尺度（2026-08-24～12-13 标定窗、设计队列上标定，使两维发布分的
+    # 跨源离散度相等；α=0.5 时温度与降水的边际方差贡献相等）。None = 运行时
+    # 由设计队列标定；生产应冻结，避免跨窗口漂移。
+    "score_v14_scale_temp": 0.121039,
+    "score_v14_scale_precip": 0.304015,
     "score_ref_window_days": 15,
     "score_ref_min_days": 5,
     # 参照模式（"尺子"）。默认 `target` = skill-v13 上线时实际生效、也是
