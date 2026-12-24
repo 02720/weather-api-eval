@@ -6237,5 +6237,104 @@
     "wind_speed": 4.9,
     "wind_dir": 60.0,
     "visibility": null
+  },
+  "2026-12-24T19:00": {
+    "time": "2026-12-24T19:00",
+    "source": "cma_data",
+    "temp": 12.2,
+    "humidity": 98.0,
+    "pressure": 1009.7,
+    "wind_speed": 4.8,
+    "rain": 0.6,
+    "visibility": 2400.0,
+    "wind_dir": null
+  },
+  "2026-12-24T18:00": {
+    "time": "2026-12-24T18:00",
+    "source": "cma_data",
+    "temp": 12.4,
+    "humidity": 97.0,
+    "pressure": 1009.3,
+    "wind_speed": 4.7,
+    "rain": 0.5,
+    "visibility": 2400.0,
+    "wind_dir": null
+  },
+  "2026-12-24T17:00": {
+    "time": "2026-12-24T17:00",
+    "source": "cma_data",
+    "temp": 12.8,
+    "humidity": 97.0,
+    "pressure": 1008.7,
+    "wind_speed": 4.8,
+    "rain": 0.3,
+    "visibility": 2400.0,
+    "wind_dir": null
+  },
+  "2026-12-24T16:00": {
+    "time": "2026-12-24T16:00",
+    "source": "cma_data",
+    "temp": 13.4,
+    "humidity": 92.0,
+    "pressure": 1008.6,
+    "wind_speed": 5.2,
+    "rain": 0.0,
+    "visibility": 5800.0,
+    "wind_dir": null
+  },
+  "2026-12-24T15:00": {
+    "time": "2026-12-24T15:00",
+    "source": "cma_data",
+    "temp": 13.5,
+    "humidity": 92.0,
+    "pressure": 1008.9,
+    "wind_speed": 5.3,
+    "rain": 0.0,
+    "visibility": 5700.0,
+    "wind_dir": null
+  },
+  "2026-12-24T14:00": {
+    "time": "2026-12-24T14:00",
+    "source": "cma_data",
+    "temp": 13.5,
+    "humidity": 93.0,
+    "pressure": 1009.5,
+    "wind_speed": 6.1,
+    "rain": 0.0,
+    "visibility": 5000.0,
+    "wind_dir": null
+  },
+  "2026-12-24T13:00": {
+    "time": "2026-12-24T13:00",
+    "source": "cma_data",
+    "temp": 13.6,
+    "humidity": 93.0,
+    "pressure": 1010.4,
+    "wind_speed": 5.3,
+    "rain": 0.0,
+    "visibility": 4000.0,
+    "wind_dir": null
+  },
+  "2026-12-24T12:00": {
+    "time": "2026-12-24T12:00",
+    "source": "cma_data",
+    "temp": 13.0,
+    "humidity": 96.0,
+    "pressure": 1011.7,
+    "wind_speed": 5.1,
+    "rain": 0.1,
+    "visibility": 3200.0,
+    "wind_dir": null
+  },
+  "2026-12-24T11:00": {
+    "time": "2026-12-24T11:00",
+    "source": "cma_data",
+    "temp": 12.8,
+    "humidity": 95.0,
+    "pressure": 1012.4,
+    "wind_speed": 5.1,
+    "rain": 0.0,
+    "visibility": 5100.0,
+    "wind_dir": null
   }
 }
