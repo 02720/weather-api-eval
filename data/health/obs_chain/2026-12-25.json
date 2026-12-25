@@ -1,0 +1,163 @@
+[
+  {
+    "at": "2026-12-25T10:21:38",
+    "stations": {
+      "wuzhou": {
+        "degraded": true,
+        "n_records": 14,
+        "n_filled": 14,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wuzhou 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 14,
+            "n_hours": 14,
+            "n_used": 14,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-25T09:00",
+            "age_hours": 1.3605872230555556,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "bobai": {
+        "degraded": true,
+        "n_records": 14,
+        "n_filled": 14,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 bobai 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 14,
+            "n_hours": 14,
+            "n_used": 14,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-25T09:00",
+            "age_hours": 1.3607176297222223,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "pingnan": {
+        "degraded": true,
+        "n_records": 14,
+        "n_filled": 14,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 pingnan 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 14,
+            "n_hours": 14,
+            "n_used": 14,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-25T09:00",
+            "age_hours": 1.3606327749999998,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "wanning": {
+        "degraded": true,
+        "n_records": 14,
+        "n_filled": 14,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wanning 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 14,
+            "n_hours": 14,
+            "n_used": 14,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-25T09:00",
+            "age_hours": 1.3607229755555554,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      }
+    }
+  }
+]
