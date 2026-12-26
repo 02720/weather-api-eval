@@ -12,13 +12,32 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v14",      # 评分口径唯一生产缺省（2026-12 单榜实力分 Q）。
-                                       # v14 修复 v13 的参照方向/未来泄漏/覆盖重归一/
-                                       # 零事件满分/地板截断/池依赖；v13 保留供回放。
-                                       # 设计文档 §4.3 明确禁止把缺省留在 slope-v2：
-                                       # 漏传 stations.yaml 就会静默跑出旧口径。
-                                       # 归档月报按各自 meta.score_scheme 回放，
-                                       # 测试夹具里的旧口径调用点显式传参。
+    "score_scheme": "skill-v15",      # 评分口径唯一生产缺省（2026-12 单榜综合分 Q）。
+                                       # v15：废除 1mm 硬门（≥0.1mm 全谱降水）+
+                                       # 小时/日时间容差 + 观测定义固定考卷 +
+                                       # 单一综合分（一榜一分，无 service/收缩/下界）。
+                                       # v13/v14 保留供历史回放。
+    # ---- skill-v15（2026-12）全谱降水 + 时间连续性 + 单一综合分 ----
+    "score_v15_beta_occ": 0.70,
+    "score_v15_full_leads": 16,
+    "score_v15_lead_half_life_days": 3.5,
+    "score_v15_min_rank_blocks": 3,
+    "score_v15_min_coverage_rank": 0.60,
+    "score_v15_min_rain_blocks": 3,
+    "score_v15_kappa_fa": 1.0 / 3.0,
+    "score_v15_evidence_ref_events": 60.0,
+    "score_v15_temp_w_rmse": 0.65,
+    "score_v15_temp_w_mae": 0.35,
+    "score_v15_loss_ratio_cap": 5.0,
+    "score_v15_tie_min_gap": 0.0,
+    # 冻结设计队列（16 个全覆盖源）：决定考卷、参照与证据权重。换队列 = 换尺子。
+    "score_v15_design_models": [
+        "ecmwf_ifs", "ecmwf_ifs025", "ecmwf_aifs025_single",
+        "ncep_gfs_global", "ncep_aigfs025", "best_match", "jma_gsm",
+        "caiyun_v2_6", "qweather_v1", "tj_km_fusion", "tj_t2",
+        "tj_t2_early", "tj_t1", "tj_t1h_ai", "fuxi_c88",
+        "accuweather_v1",
+    ],
     # ---- skill-v9（2026-11）proper-loss 口径 ----
     # 综合分需要两维都有足够证据、覆盖率不低于该值、降水事件数不少于门槛；
     # 否则只发布单维/观察区，不产生综合名次。
@@ -141,21 +160,12 @@ DEFAULT_EVAL = {
     # 只披露、不进综合分；三档覆盖 0.1mm 小雨下沿 / 1mm 常用误差 / 2mm 宽口径。
     "rain_error_accuracy_limits_mm": [0.1, 1.0, 2.0],
     "rain_threshold_mm": 0.1,          # 有无降水阈值（国内业务：≥0.1mm 记为有降水）
-    "rain_daily_threshold_mm": 1.0,    # 降水分（日榜·降水维）阈值：24h 累计 ≥1mm 记"有效降水日"
-                                       # （2026-09-06 标定：逐小时 0.1mm 口径全模式 ETS≤0.054
-                                       # 无区分度，日累计 1mm 阈值下 ETS 上限恢复到 0.25，
-                                       # 扫描见 scripts/calibrate_daily_threshold.py，
-                                       #  曲线留档 docs/calibrate_daily_threshold.md）
-    "rain_hourly_threshold_mm": 1.0,   # 降水分（小时榜·降水维）阈值：该小时 ≥1mm 记"在下雨"
-                                       # （2026-09-24 标定，扫描见
-                                       #  scripts/calibrate_hourly_threshold.py，
-                                       #  曲线留档 docs/calibrate_hourly_threshold.md）
-                                       # 逐小时 0.1mm 口径下模型报雨频率是实况的 2.7 倍（毛毛雨
-                                       # 偏差），ETS 中位数 0.078 且分数实际上在给"谁更少毛毛雨"
-                                       # 排序；阈值提到 1mm 后预报/实况基率趋于一致（5.66% vs
-                                       # 4.64%，BIAS 中位数 2.69→1.26），ETS 中位数升到 0.111，
-                                       # 分数才开始测量真技巧。业务上"1 小时下 0.1mm"≈没下，
-                                       # 而 ≥1mm/h 才是读者认定的"在下雨"。
+    "rain_daily_threshold_mm": 0.1,    # skill-v15：废除 1mm 硬门，观测仪器分辨率 0.1mm
+                                       # 为物理下限；所有 ≥0.1mm 的降水事件均进入评分
+                                       # （毛毛雨偏差由软容差价值分与证据权重治理，
+                                       # 不再靠删样本回避）。
+    "rain_hourly_threshold_mm": 0.1,   # skill-v15：小时轨同样以 0.1mm/h 为观测下限；
+                                       # 展示列（ETS/POD/FAR/事件计数）与计分口径一致。
     "hourly_lead_days": 16,            # 逐小时评估最大时效（天），即 lead 1..384h
     "daily_max_offset_days": 16,       # 按天评估最大日偏移（天），即 offset 1..16。
                                        # 超出该范围的日预报不评测（预报时效太长无

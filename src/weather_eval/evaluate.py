@@ -1371,8 +1371,9 @@ def _v9_precip_stats(obs_vals, fcst_vals, thresholds,
         "sum_ae": round(float(np.abs(raw_f[valid] - raw_o[valid]).sum()), 6),
         "amt_loss": round(float(amt_loss), 8),
         "amt_ref": round(float(amt_ref), 8),
-        # 降水事件证据量：≥1mm 的观测时次/日数（独立于任何模型）
-        "events": int((raw_o[valid] >= 1.0).sum()),
+        # 降水事件证据量：按观测分辨率下限（最低阈值，通常 0.1mm）计数，
+        # 废除 1mm 硬门后不再把 0.1–1mm 的降水时次排除在证据之外。
+        "events": int((raw_o[valid] >= float(thresholds[0])).sum()),
         # skill-v10：逐档 2×2 计数（h, fa, mi, cn）。**新增字段**，不影响 v9。
         "occ": occ_counts,
         "ref_kind": ("climatology" if ref_p is not None else "always_dry"),
@@ -2332,11 +2333,11 @@ PRECIP_SCALE_NORM: dict[str, dict[str, float]] = {
               "ord_skill": 1.9957007889, "grade_ets": 2.1671299494},
 }
 
-SCORE_SCHEME = "skill-v14"
+SCORE_SCHEME = "skill-v15"
 SCORE_SKILL_K = 1.535
 SCORE_SKILL_CENTER = 50.0
 #: 可以**选择**的评分口径（`apply_score_scheme` 的白名单，含历史回放名）。
-KNOWN_SCHEMES = ("skill-v9", "skill-v13", "skill-v14")
+KNOWN_SCHEMES = ("skill-v9", "skill-v13", "skill-v14", "skill-v15")
 #: **"指标加权"血统**的判定：凡"软压缩 / 13 项换算 / 降水族内归一 / α 合成 /
 #: 展示增益 / 桶内名次分 R"这些单格机制，都只属于 v5…v12 这条血统。
 #: skill-v13 不在其中——它的 Q 由 `score_v13` 直接从 proper 损失聚合，
@@ -2359,12 +2360,17 @@ def is_v13_family(scheme: str | None = None) -> bool:
     差分）都对两者成立。
     """
     s = SCORE_SCHEME if scheme is None else scheme
-    return s in ("skill-v13", "skill-v14")
+    return s in ("skill-v13", "skill-v14", "skill-v15")
 
 
 def is_v14_family(scheme: str | None = None) -> bool:
     """当前口径是否是 **skill-v14**（同一份考卷上的综合实力分）。"""
     return (SCORE_SCHEME if scheme is None else scheme) == "skill-v14"
+
+
+def is_v15_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v15**（全谱降水 + 时间容差 + 单榜单一分）。"""
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v15"
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
@@ -2522,7 +2528,7 @@ def apply_frozen_rank_scale(scale: dict | None) -> None:
 def apply_score_scheme(scheme: str | None) -> None:
     """装载评分方案：`slope-v2`（归档旧报）、`skill-v3`…`skill-v14`。"""
     global SCORE_SCHEME
-    s = str(scheme or "skill-v14").strip().lower()
+    s = str(scheme or "skill-v15").strip().lower()
     if s not in KNOWN_SCHEMES:   # 白名单 ≠ 机制血统，见 `SKILL_SCHEMES`
         raise ValueError(f"未知 score_scheme: {scheme!r}")
     SCORE_SCHEME = s
@@ -5198,9 +5204,19 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     reference_profile = _reference_profile(
         block_panel, block_panel["blocks"], hourly_lead_days, daily_max_offset)
 
-    # skill-v14：诚实因果参照表 + 降水干参照，只读观测、源无关、池无关。
+    # skill-v14 / v15：诚实因果参照表（只读观测、源无关、池无关）。
     v14_refs = None
-    if is_v14_family():
+    v15_refs = None
+    if is_v15_family():
+        from .reference_v15 import build_reference_v15
+        _t_ref = _time.perf_counter()
+        v15_refs = build_reference_v15(
+            station_ids, obs_maps, block_panel["blocks"],
+            max_leads=max(int(hourly_lead_days), int(daily_max_offset)),
+            daily_min_hours=daily_min_hours)
+        logger.info("v15 诚实参照 + 逐块难度 + 降水证据计数就绪，用时 %.1fs",
+                    _time.perf_counter() - _t_ref)
+    elif is_v14_family():
         from .reference_v14 import build_honest_reference
         _t_ref = _time.perf_counter()
         _temp_ref, _amt_ref = build_honest_reference(
@@ -5226,7 +5242,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         min_col_frac=min_col_frac, ridge=ridge, long_tail_board=long_tail,
         daily_track_weight=daily_track_weight,
         model_issue=model_issue, m_eff=holm_m_eff, pt=pt,
-        eval_cfg=eval_cfg, v14_refs=v14_refs)
+        eval_cfg=eval_cfg, v14_refs=v14_refs, v15_refs=v15_refs)
     logger.info("分块三榜（含 bootstrap）用时 %.1fs",
                 _time.perf_counter() - _t_res)
     for name, rows in resolution_out["boards"].items():
@@ -5400,8 +5416,11 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             # skill-v13：单榜实力分 Q（参照链/阈值权重/收缩/并列纪律全部披露）。
             "score_v13": ((resolution_out.get("v13") or {}).get("meta")
                           if isinstance(resolution_out, dict) else None),
-            # skill-v14：同一份考卷上的综合实力分（诚实参照/双线性对齐/池化基率）。
+            # skill-v14：同一份考卷上的综合实力分（历史回放口径）。
             "score_v14": ((resolution_out.get("v14") or {}).get("meta")
+                          if isinstance(resolution_out, dict) else None),
+            # skill-v15：全谱降水 + 时间容差 + 观测定义固定考卷的单一综合分。
+            "score_v15": ((resolution_out.get("v15") or {}).get("meta")
                           if isinstance(resolution_out, dict) else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
@@ -5459,7 +5478,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                            "低于 50=不如参照"),
                 "composite": ("50=两维都打平各自参照；100=两维完美；"
                               "v9 以损失削减率计，v13 以逐案例技能计"),
-                "rank": ("名次按发布分降序；v13 的覆盖只进实用下界不进实力；"
+                "rank": ("名次按发布分降序；v13 的覆盖只进辅助列不进实力；"
                          "v9 的两维必须齐备才发布综合名次"),
             },
             # skill-v5 双综合分定义与冻结参数：S 用于 §02 绝对曲线，R 用于
@@ -6920,7 +6939,7 @@ def _segment_board(S: np.ndarray, W: np.ndarray | None, cols: list[int],
 # 新源 7 天后拿到的就是正式分数、正式名次和正式 CI；证据量少带来的不确定性由
 # 经验贝叶斯收缩（stats.eb_shrink）与更宽的 bootstrap 区间如实披露。
 # ============================================================================
-_BLOCK_SCHEMA = 7   # skill-v10：v9 降水格新增逐档 2×2 计数（occ）
+_BLOCK_SCHEMA = 9   # skill-v15：降水格新增全谱软计数 v15（时间容差 + ≥0.1mm 湿域雨量）
 
 # 分块缓存里只存入分/展示真正用到的字段（温度 8 项 + 样本量，降水 8 项 + 样本量）。
 _BLOCK_TEMP_KEYS = ("n", "n_eff", "rmse", "mae", "mbe", "acc1", "acc2", "r",
@@ -7011,6 +7030,9 @@ def _block_source_digest() -> str | None:
         for fn in funcs:
             h.update(inspect.getsource(fn).encode("utf-8"))
             h.update(b"\0")
+        from . import precip_v15 as _p15
+        h.update(inspect.getsource(_p15).encode("utf-8"))
+        h.update(b"\0")
     except (OSError, TypeError):
         return None
     # 只哈希**真正的源码常量**。下面这批模块级名字是 build_report 入口按 config
@@ -7074,6 +7096,13 @@ def _block_scoring_fingerprint(eval_cfg: dict, models: list[str],
         "board_block_min_cells", "board_min_qualified_days",
         "board_cell_weighting", "min_cell_neff", "board_min_col_frac",
         "board_ridge",
+        # skill-v15：全谱降水 + 时间容差 + 单一综合分口径参数
+        "score_v15_beta_occ", "score_v15_full_leads",
+        "score_v15_lead_half_life_days", "score_v15_min_rank_blocks",
+        "score_v15_min_coverage_rank", "score_v15_min_rain_blocks",
+        "score_v15_kappa_fa", "score_v15_evidence_ref_events",
+        "score_v15_temp_w_rmse", "score_v15_temp_w_mae",
+        "score_v15_loss_ratio_cap",
     )
     eval_fp = {k: eval_cfg.get(k) for k in keys}
     # skill-v14 只改聚合层：它消费的格子充分统计量与 v13 逐位相同（温度
@@ -7115,6 +7144,10 @@ def _compact_precip(p: dict) -> dict:
     v9 = p.get("v9")
     if isinstance(v9, dict):
         out["v9"] = v9
+    # skill-v15：全谱阈值软计数 + 全样本对数雨量误差（嵌套结构，原样保留）
+    v15 = p.get("v15")
+    if isinstance(v15, dict):
+        out["v15"] = v15
     # P3（skill-v6）：强降水专项卡是**嵌套结构**（不是标量），不能走 _cache_num。
     # 它必须随块落盘：报告页的 `precip_hourly_score` 就是从这里重建的，
     # 丢了它专项卡就只活在当次构建里、刷新页面即消失。
@@ -7468,6 +7501,30 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
             if ref is not None:
                 target[key]["ref"] = ref
                 target[key]["r_anom"] = ref.get("r_anom")
+
+    # ---- skill-v15：全谱降水软计数（≥0.1mm + 时间容差）逐格汇总 ----
+    # 时序信息只在这里（原始小时序列）可见；凝聚成每格可加充分统计量后落盘，
+    # 聚合层（score_v15）无需再接触原始序列，bootstrap 仍可逐位重抽样。
+    if is_v15_family() and pt is not None:
+        from .precip_v15 import block_precip_v15_stats
+        for b in blocks:
+            k = b["key"]
+            if k not in need:
+                continue
+            v15_stats = block_precip_v15_stats(
+                pt, b["start"], int(b.get("days") or 7), models)
+            for track_name in ("hourly", "daily"):
+                for (mi, bucket), st in (v15_stats.get(track_name) or {}).items():
+                    if mi < 0 or mi >= len(pt.models):
+                        continue
+                    mname = pt.models[mi]
+                    cell = ((computed[k][track_name].get(mname) or {})
+                            .get(str(bucket)))
+                    if not cell:
+                        continue
+                    p = cell.get("p")
+                    if isinstance(p, dict):
+                        p["v15"] = st
 
     # 压缩到缓存/面板真正需要的字段
     for k in need:
@@ -8594,6 +8651,38 @@ def _overlay_v13_rows(rows: list[dict], scores: dict[str, dict]) -> None:
                              else "no_evidence")
 
 
+def _overlay_v15_rows(rows: list[dict], scores: dict[str, dict]) -> None:
+    """把 skill-v15 的**单一综合分**覆盖到既有榜行（一榜一分）。
+
+    行里只保留一个排序键 ``score``；service_score / 收缩分 / 下界分 / 条件分等
+    历史多分数语义全部移除，避免读者在一个单元格上读到 3 个"综合分"。
+    """
+    drop = (
+        "service_score", "q_lb", "q_shrunk", "score_shrunk", "q_cond",
+        "q_prior", "shrink", "u_cond", "u_cond_temp", "u_cond_precip",
+        "afs", "score_raw", "skill_score", "temp_score_raw",
+        "precip_score_raw", "dimension_y_temp", "dimension_y_precip",
+        "temp_persist_rmse", "temp_skill_store_ratio",
+    )
+    for r in rows:
+        s = scores.get(r.get("model"))
+        if not s:
+            continue
+        for k, v in s.items():
+            if k == "pairwise":
+                r["pairwise"] = v
+            else:
+                r[k] = v
+        for k in drop:
+            r.pop(k, None)
+        r["lead_days"] = s.get("horizon_days")
+        r["lead_temp_days"] = s.get("horizon_days")
+        r["lead_rain_days"] = s.get("horizon_days")
+        r["evidence_short"] = s.get("evidence_short")
+        r["rain_evidence_short"] = bool(
+            s.get("qualified") is False and s.get("precip_basis") == "no_evidence")
+
+
 def _overlay_v9_rows(rows: list[dict], scores: dict[str, dict],
                      min_coverage: float = 0.10,
                      min_events: int = 30) -> None:
@@ -8699,7 +8788,7 @@ def _resolution_boards_blocks(
         gate_limits, bootstrap_runs, cell_weighting, min_cell_neff,
         min_col_frac, ridge, long_tail_board, daily_track_weight,
         model_issue, m_eff=None, pt=None, eval_cfg: dict | None = None,
-        v14_refs: tuple | None = None) -> dict:
+        v14_refs: tuple | None = None, v15_refs: dict | None = None) -> dict:
     """方案 A 的三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
 
     S(m, (块, 天桶)) = α_m + β_(块,天桶) + ε
@@ -8715,7 +8804,44 @@ def _resolution_boards_blocks(
     v9_cfg = None
     v13_out = None
     v14_out = None
-    if is_v14_family():
+    v15_out = None
+    if is_v15_family():
+        from .score_v15 import V15Config, score_panel as _score_panel_v15
+        from .score_v15 import DEFAULT_DESIGN_MODELS as _V15_DESIGN
+        _v15 = (eval_cfg or {})
+        _design = _v15.get("score_v15_design_models") or list(_V15_DESIGN)
+        v15_cfg = V15Config(
+            alpha=float(SCORE_COMPOSITE_ALPHA),
+            beta_occ=float(_v15.get("score_v15_beta_occ", 0.7)),
+            lead_half_life_days=float(
+                _v15.get("score_v15_lead_half_life_days", 3.5)),
+            full_leads=int(_v15.get("score_v15_full_leads", 16)),
+            min_rank_blocks=int(
+                _v15.get("score_v15_min_rank_blocks", 3)),
+            min_coverage_rank=float(
+                _v15.get("score_v15_min_coverage_rank", 0.60)),
+            min_rain_blocks=int(
+                _v15.get("score_v15_min_rain_blocks", 3)),
+            kappa_fa=float(_v15.get(
+                "score_v15_kappa_fa", 1.0 / 3.0)),
+            evidence_ref_events=float(
+                _v15.get("score_v15_evidence_ref_events", 60.0)),
+            temp_w_rmse=float(_v15.get("score_v15_temp_w_rmse", 0.65)),
+            temp_w_mae=float(_v15.get("score_v15_temp_w_mae", 0.35)),
+            loss_ratio_cap=float(
+                _v15.get("score_v15_loss_ratio_cap", 5.0)),
+            tie_min_gap=float(_v15.get("score_v15_tie_min_gap", 0.0)),
+            min_sample=int(min_sample),
+            bootstrap_runs=int(max(100, bootstrap_runs)),
+        )
+        _refs = v15_refs or {}
+        v15_out = _score_panel_v15(
+            panel, models, H, D, v15_cfg,
+            design_models=list(_design),
+            temp_ref=_refs.get("temp_ref"),
+            temp_ref_block=_refs.get("temp_ref_block"),
+            evidence_counts=_refs.get("evidence_counts"))
+    elif is_v14_family():
         from .score_v14 import V14Config, score_panel as _score_panel_v14
         _v14 = (eval_cfg or {})
         _scales = {}
@@ -9051,7 +9177,9 @@ def _resolution_boards_blocks(
                              for i, m in enumerate(models)},
             thr_hourly=thr_hourly, thr_daily=thr_daily,
             facts_cache=row_facts)
-        if v13_out is not None and name in v13_out["boards"]:
+        if v15_out is not None and name in v15_out["boards"]:
+            _overlay_v15_rows(rows_by_board[name], v15_out["boards"][name])
+        elif v13_out is not None and name in v13_out["boards"]:
             _overlay_v13_rows(rows_by_board[name], v13_out["boards"][name])
         elif v9_out is not None:
             _overlay_v9_rows(rows_by_board[name], v9_out["boards"][name],
@@ -9077,6 +9205,11 @@ def _resolution_boards_blocks(
     boot_out: dict[str, dict] = {}
     holm_family: dict[str, int | None] = {}
     for name in _BOARD_ORDER:
+        if v15_out is not None:
+            # skill-v15 自带配对块 bootstrap（score_panel 内完成），跳过旧 rank 分
+            for r in rows_by_board[name]:
+                r["bootstrap_center_delta"] = 0.0
+            continue
         if v13_out is not None:
             # 单榜 Q（skill-v13 / v14）自带配对块 bootstrap（在 score_panel 内
             # 重估模型并给出 CI / P(top-k) / 档位 / Holm 校正）；下面这套旧
@@ -9142,6 +9275,11 @@ def _resolution_boards_blocks(
             r["p_vs_top"] = b.get("p_vs_top") if rankable else None
             r["bootstrap_center_delta"] = (b.get("bootstrap_center_delta")
                                            if rankable else None)
+        if v15_out is not None and name in v15_out["boards"]:
+            _overlay_v15_rows(rows_by_board[name], v15_out["boards"][name])
+            if name == "all":
+                _mark_ci_quality(rows_by_board[name], wide_threshold=10.0)
+            continue
         if v13_out is not None and name in v13_out["boards"]:
             _overlay_v13_rows(rows_by_board[name], v13_out["boards"][name])
         elif v9_out is not None:
@@ -9235,23 +9373,29 @@ def _resolution_boards_blocks(
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
                      + (" v9/v13 的不可分辨集用配对差分检验判定，不用边缘 CI 重叠。")),
         }
+    boards_out = rows_by_board
+    point_out = (
+        {name: v15_out["point_scores"].get(name, v15_out["point_scores"]["all"])
+         for name in _BOARD_ORDER}
+        if v15_out is not None else
+        ({name: v13_out["point_scores"][name] for name in _BOARD_ORDER}
+         if v13_out is not None else
+         ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
+          if v9_out is not None else
+          {name: designs[name].get("point_scores")
+           for name in _BOARD_ORDER})))
     return {
-        "boards": rows_by_board, "windows": windows, "weights": weights_out,
+        "boards": boards_out, "windows": windows, "weights": weights_out,
         "scores": {name: designs[name]["S"] for name in _BOARD_ORDER},
         "holm_family": holm_family, "gate_info": gate_info,
         "panel": panel,
         "rank_diagnostics": rank_diag,
         "champion_view": champion_view,
-        "point_scores": (
-            {name: v13_out["point_scores"][name] for name in _BOARD_ORDER}
-            if v13_out is not None else
-            ({name: v9_out["point_scores"][name] for name in _BOARD_ORDER}
-             if v9_out is not None else
-             {name: designs[name].get("point_scores")
-              for name in _BOARD_ORDER})),
+        "point_scores": point_out,
         "v9": v9_out,
         "v13": v13_out,
         "v14": v14_out,
+        "v15": v15_out,
     }
 
 
