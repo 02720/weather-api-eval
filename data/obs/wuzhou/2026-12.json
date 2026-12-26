@@ -6590,5 +6590,159 @@
     "rain": 0.0,
     "visibility": 22100.0,
     "wind_dir": null
+  },
+  "2026-12-26T09:00": {
+    "time": "2026-12-26T09:00",
+    "source": "cma_data",
+    "temp": 7.9,
+    "humidity": 52.0,
+    "pressure": 1018.9,
+    "wind_speed": 3.1,
+    "rain": 0.0,
+    "visibility": 8700.0,
+    "wind_dir": null
+  },
+  "2026-12-26T08:00": {
+    "time": "2026-12-26T08:00",
+    "source": "cma_data",
+    "temp": 6.4,
+    "humidity": 59.0,
+    "pressure": 1018.0,
+    "wind_speed": 2.6,
+    "rain": 0.0,
+    "visibility": 7200.0,
+    "wind_dir": null
+  },
+  "2026-12-26T07:00": {
+    "time": "2026-12-26T07:00",
+    "source": "cma_data",
+    "temp": 6.3,
+    "humidity": 59.0,
+    "pressure": 1017.4,
+    "wind_speed": 3.1,
+    "rain": 0.0,
+    "visibility": 6900.0,
+    "wind_dir": null
+  },
+  "2026-12-26T06:00": {
+    "time": "2026-12-26T06:00",
+    "source": "cma_data",
+    "temp": 6.1,
+    "humidity": 63.0,
+    "pressure": 1017.1,
+    "wind_speed": 2.7,
+    "rain": 0.0,
+    "visibility": 6200.0,
+    "wind_dir": null
+  },
+  "2026-12-26T05:00": {
+    "time": "2026-12-26T05:00",
+    "source": "cma_data",
+    "temp": 6.1,
+    "humidity": 69.0,
+    "pressure": 1017.0,
+    "wind_speed": 1.6,
+    "rain": 0.0,
+    "visibility": 5600.0,
+    "wind_dir": null
+  },
+  "2026-12-26T04:00": {
+    "time": "2026-12-26T04:00",
+    "source": "cma_data",
+    "temp": 6.5,
+    "humidity": 63.0,
+    "pressure": 1017.0,
+    "wind_speed": 2.1,
+    "rain": 0.0,
+    "visibility": 6100.0,
+    "wind_dir": null
+  },
+  "2026-12-26T03:00": {
+    "time": "2026-12-26T03:00",
+    "source": "cma_data",
+    "temp": 6.7,
+    "humidity": 64.0,
+    "pressure": 1016.8,
+    "wind_speed": 2.1,
+    "rain": 0.0,
+    "visibility": 6000.0,
+    "wind_dir": null
+  },
+  "2026-12-26T02:00": {
+    "time": "2026-12-26T02:00",
+    "source": "cma_data",
+    "temp": 7.0,
+    "humidity": 67.0,
+    "pressure": 1017.0,
+    "wind_speed": 1.7,
+    "rain": 0.0,
+    "visibility": 6300.0,
+    "wind_dir": null
+  },
+  "2026-12-26T01:00": {
+    "time": "2026-12-26T01:00",
+    "source": "cma_data",
+    "temp": 7.6,
+    "humidity": 60.0,
+    "pressure": 1016.9,
+    "wind_speed": 2.5,
+    "rain": 0.0,
+    "visibility": 7400.0,
+    "wind_dir": null
+  },
+  "2026-12-26T00:00": {
+    "time": "2026-12-26T00:00",
+    "source": "cma_data",
+    "temp": 8.2,
+    "humidity": 57.0,
+    "pressure": 1016.6,
+    "wind_speed": 3.7,
+    "rain": 0.0,
+    "visibility": 8100.0,
+    "wind_dir": null
+  },
+  "2026-12-25T23:00": {
+    "time": "2026-12-25T23:00",
+    "source": "cma_data",
+    "temp": 8.7,
+    "humidity": 60.0,
+    "pressure": 1016.4,
+    "wind_speed": 2.0,
+    "rain": 0.0,
+    "visibility": 8400.0,
+    "wind_dir": null
+  },
+  "2026-12-25T22:00": {
+    "time": "2026-12-25T22:00",
+    "source": "cma_data",
+    "temp": 9.4,
+    "humidity": 57.0,
+    "pressure": 1015.8,
+    "wind_speed": 3.5,
+    "rain": 0.0,
+    "visibility": 9000.0,
+    "wind_dir": null
+  },
+  "2026-12-25T21:00": {
+    "time": "2026-12-25T21:00",
+    "source": "cma_data",
+    "temp": 9.7,
+    "humidity": 58.0,
+    "pressure": 1015.0,
+    "wind_speed": 4.5,
+    "rain": 0.0,
+    "visibility": 9500.0,
+    "wind_dir": null
+  },
+  "2026-12-25T20:00": {
+    "time": "2026-12-25T20:00",
+    "source": "cma_data",
+    "temp": 10.1,
+    "humidity": 56.0,
+    "pressure": 1014.4,
+    "wind_speed": 3.6,
+    "rain": 0.0,
+    "visibility": 10400.0,
+    "wind_dir": null
   }
 }
