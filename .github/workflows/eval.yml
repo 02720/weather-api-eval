@@ -11,9 +11,10 @@ on:
         required: false
         default: ""
 
-# 需要写回数据/报告并部署 Pages
+# 需要把运行数据快照写回 data 分支、开告警 Issue 并部署 Pages
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
@@ -35,6 +36,15 @@ jobs:
     steps:
       - name: 检出
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: 恢复运行数据（data 分支单提交快照）
+        # 主分支只放代码；data/ 与 reports/ 是 Action 每轮更新的运行产物，保存在
+        # data 分支的单个无父提交里（每轮 force-push 覆盖，git 历史不增长）。
+        # 恢复失败必须让作业失败：绝不能在空工作区上继续跑并用空快照覆盖已有数据。
+        id: restore
+        run: |
+          git fetch origin data
+          git archive FETCH_HEAD data reports | tar -x
 
       - name: 配置 Python 3.12
         # cyeva 0.2.3 在 Python 3.12 上可用；但其元数据错误地把 pint 钉死为 ==0.24.3，
@@ -70,7 +80,7 @@ jobs:
           exit 1
 
       - name: 抓取彩云预报（可选，需配置 CAIYUN_TOKEN Secret）
-        # 可选增强源：失败仅标注该步，不得阻断后续观测抓取、报告与提交。
+        # 可选增强源：失败仅标注该步，不得阻断后续观测抓取、报告与快照发布。
         # Token 经由 Secret 注入到 env；未配置时由 shell 判断跳过，步骤仍成功，不影响现有流水线。
         # 注意：workflow 的 if: 条件里不允许使用 secrets 上下文，故用 run 内的 shell 判断。
         continue-on-error: true
@@ -101,7 +111,7 @@ jobs:
 
       - name: 抓取中科天机预报（可选，网页接口抓取，无需凭据）
         # 可选增强源：接口为 tjweather.com 可视化页面的单点查询（游客态可用，无官方 SLA），
-        # 失败仅标注该步，不得阻断后续观测抓取、报告与提交。
+        # 失败仅标注该步，不得阻断后续观测抓取、报告与快照发布。
         continue-on-error: true
         env:
           TZ: Asia/Shanghai
@@ -276,6 +286,7 @@ jobs:
         if: >-
           always() &&
           steps.install.outcome == 'success' &&
+          steps.restore.outcome == 'success' &&
           (github.event_name == 'workflow_dispatch' ||
            (github.event_name == 'schedule' && steps.bj.outputs.day == '01'))
         env:
@@ -296,10 +307,10 @@ jobs:
         #   ① 已结束的自然月 → 一份 {YYYY-MM}.json.gz（冻结，永不重写；实测 21× 压缩，
         #      文件数降两个数量级）
         #   ② 超过保留月数的冷层出仓——出仓前会检查该月结论摘要已固化，否则拒绝删除
-        # 幂等：无可冻结时零操作。必须在提交之前跑，否则当轮冻结的收益要等下一轮才入库。
+        # 幂等：无可冻结时零操作。必须在发布 data 分支快照之前跑，否则当轮冻结的收益要等下一轮才进快照。
         # 归档不改变任何指标口径：回归测试与 CI 的 verify 步骤共同钉死
         # "压缩前后 Merkle 根与总榜逐位相同"。
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         continue-on-error: true
         env:
           TZ: Asia/Shanghai
@@ -307,79 +318,58 @@ jobs:
 
       - name: 源健康度检查（静默死亡告警）
         # P1-8：连续多轮抓不到数据的源会让这一步以非零退出；下一步据此自动开 Issue。
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         id: health
         continue-on-error: true
         env:
           TZ: Asia/Shanghai
         run: python -m weather_eval health --stale-hours 30
 
-      - name: 变基远端最新提交（避免 push 被拒）
-        # 为什么不用 `--autostash`（2026-11 修复）：autostash 弹回时若与远端新增内容
-        # 冲突，索引会卡在 "needs merge"，而下面的提交步骤是 if: always()，照样运行
-        # git-auto-commit，撞上未解决索引直接报 "you need to resolve your current
-        # index first"（实况日志）。本仓库 runner 上没有本地提交、工作区改动全部是
-        # 可再生的当轮产物，所以走更稳的路：先把 data/reports 备份到临时目录 →
-        # 变基（失败则硬重置到远端，工作区其余改动可丢弃）→ 把当轮产物铺回最新
-        # 远端之上。任何路径下索引都不可能带冲突，数据也绝不落在陈旧分叉树上。
-        id: rebase
-        # 不设 continue-on-error（第四轮 P2-2）：失败必须让作业变红，下游开 Issue
-        # 步骤用的是 steps.rebase.outcome（不受本值影响）。
-        if: always() && steps.install.outcome == 'success'
-        run: |
-          set -e
-          BACKUP="$RUNNER_TEMP/eval-round-outputs"
-          mkdir -p "$BACKUP"
-          cp -a data reports "$BACKUP"/ 2>/dev/null || true
-
-          git fetch origin "${GITHUB_REF_NAME}"
-          if ! git rebase "origin/${GITHUB_REF_NAME}"; then
-            echo "::warning::rebase 失败，硬重置到远端后铺回当轮产物"
-            git rebase --abort >/dev/null 2>&1 || true
-            git reset --hard "origin/${GITHUB_REF_NAME}"
-          fi
-          # 铺回当轮产物（无备份时跳过，例如 install 前就失败的极端路径）
-          if [ -d "$BACKUP/data" ]; then
-            rm -rf data && cp -a "$BACKUP/data" data
-          fi
-          if [ -d "$BACKUP/reports" ]; then
-            rm -rf reports && cp -a "$BACKUP/reports" reports
-          fi
-          git status --short | head -20
-
       - name: 校验当轮快照的哈希链（可审计性）
         # §7.1：把"预报在实况之前封存且事后未被修改"从自我声明变成可机器核验的
         # 性质。重算全部快照的 Merkle 根并与报告 meta 里记录的值比对——任何对
         # 存档的事后改写都会让这一步变红。
-        # 必须在提交**之前**：校验失败时违规数据不应先一步进入 main（原顺序是
-        # 先提交后校验，等于把审计结论钉在既成事实上）。快照不可追补的顾虑不受
-        # 影响：正常轮次 verify 与提交同数据同源，只有存档真的被改写/代码算错
-        # 哈希才会红——那时该拦的恰恰是这次提交。
-        if: always() && steps.install.outcome == 'success'
+        # 必须在发布 data 分支快照**之前**：校验失败时违规数据不应先一步写入
+        # 共享快照（原顺序是先提交后校验，等于把审计结论钉在既成事实上）。
+        # 快照不可追补的顾虑不受影响：正常轮次 verify 与发布同数据同源，只有存档
+        # 真的被改写/代码算错哈希才会红——那时该拦的恰恰是这次写入。
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         env:
           TZ: Asia/Shanghai
         run: python -m weather_eval verify
 
-      - name: 提交数据与新报告
+      - name: 发布运行数据快照到 data 分支（单提交，无历史）
         # if: always()：`all` 步骤任一站失败会以非零退出，但此前已成功抓取的
         # 预报快照不可追补（观测可下轮回看补抓，预报快照错过即永久缺失），
-        # 必须把当轮已落盘的数据提交入库；失败信号由作业状态本身保留。
-        if: always() && steps.install.outcome == 'success'
-        uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403  # v5
-        with:
-          commit_message: "chore: 自动评测数据更新"
-          file_pattern: "data reports"
-          commit_user_name: weather-eval-bot
-          commit_user_email: bot@weather-eval.local
-          commit_author: weather-eval-bot <bot@weather-eval.local>
+        # 必须把当轮已落盘的 data/reports 写回；失败信号由作业状态本身保留。
+        # data 分支永远只有一个无父提交：用临时索引把 data/ 与 reports/ 打成树，
+        # commit-tree 生成根提交后 force-push 覆盖——数据留在仓库中，但不产生
+        # 逐轮累积的提交历史，仓库体积只随当前快照变化。
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        run: |
+          set -e
+          # 锁文件与临时文件是运行副产物，不进快照（锁随进程退出自动释放）
+          find data reports \( -name '*.lock' -o -name '*.tmp' \) -delete
+          export GIT_INDEX_FILE="$RUNNER_TEMP/data-snapshot.index"
+          rm -f "$GIT_INDEX_FILE"
+          git read-tree --empty
+          git add -f data reports
+          TREE=$(git write-tree)
+          COMMIT=$(GIT_AUTHOR_NAME=weather-eval-bot \
+                   GIT_AUTHOR_EMAIL=bot@weather-eval.local \
+                   GIT_COMMITTER_NAME=weather-eval-bot \
+                   GIT_COMMITTER_EMAIL=bot@weather-eval.local \
+                   git commit-tree "$TREE" -m "chore: 运行数据快照（单提交滚动，无历史）")
+          git push --force origin "$COMMIT:refs/heads/data"
+          echo "data 分支已更新：$COMMIT（$(git ls-tree -r --name-only "$COMMIT" | wc -l) 个文件）"
 
       - name: 仓库体量看门狗（体积失控告警）
         # 体积治理按月生效，而一次意外写入（源疯狂重试、分片爆炸、误提交大文件）
         # 能在一天内把仓库推高几个数量级。本步把"某天起 clone 变慢"这种事后才被
         # 发现的静默劣化，变成一个当场变红的信号。
-        # 注意 .git 体积是**单调不可逆**的：删掉的文件仍留在历史里——这正是需要
-        # 人来决定"是否回收历史"的原因（README「历史体积的人工回收」）。
-        if: always() && steps.install.outcome == 'success'
+        # 主分支已剥离运行数据旧版本，data 分支也只保留单个提交快照；.git 仍会随
+        # 当前快照内容与代码历史增长，看门狗继续兜底。
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         id: footprint
         continue-on-error: true
         env:
@@ -402,15 +392,15 @@ jobs:
           gh issue create --title "${TITLE}" --body \
             "仓库体量看门狗报红（详见本轮运行日志的 footprint 步骤）。
 
-          **可能原因**：热层未按月冻结（compact 步骤失败）、某源异常写入、或历史体积
-          累积到需要人工回收的程度。
+          **可能原因**：热层未按月冻结（compact 步骤失败）、某源异常写入、或当前
+          快照/代码历史体积异常增长。
 
           **先做什么**：看 `python -m weather_eval footprint` 输出的热层/冷层拆分。
-          热层异常 → 查 compact 步骤；冷层与历史异常 → 见 README「历史体积的人工回收」
-          （需要对数据提交做一次历史压缩，属人工决策，不做自动化）。
+          热层异常 → 查 compact 步骤；若 .git 仍远大于当前快照 + 代码占用 → 见 README
+          「历史体积的人工回收」（历史对象回收属人工决策，不做自动化）。
 
           本轮运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败（权限或 gh 版本），不影响数据提交"
+            --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败（权限或 gh 版本），不影响数据快照"
 
       - name: 源陈旧时自动开 Issue 并 @ 维护者
         # 只在"曾经有数据、现在超过 30 小时没成功"时触发（从未接入的可选源不算故障）。
@@ -431,39 +421,19 @@ jobs:
             "自动巡检发现：有预报源超过 30 小时未成功抓取（详见 Pages 的 reports/health.html）。
 
           **为什么紧急**：预报快照错过即无法追补，样本期会留下永久空洞。请核对
-          \`data/forecasts/<station>/<model>/\` 的最新文件、以及最近几次 Actions 运行日志中
+          data 分支的 \`data/forecasts/<station>/<model>/\` 最新文件、以及最近几次 Actions 运行日志中
           该源的告警。
 
           本轮运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败（权限或 gh 版本），不影响数据提交"
-
-      - name: 变基失败时自动开 Issue
-        if: always() && steps.rebase.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TZ: Asia/Shanghai
-        run: |
-          TITLE="CI 变基失败：本地与远端分叉，本轮数据可能未入库"
-          EXISTING=$(gh issue list --state open --search "${TITLE} in:title" \
-                     --json number --jq 'length' 2>/dev/null || echo QUERY_FAILED)
-          if [ "${EXISTING}" != "0" ]; then
-            echo "已有未关闭的同名 Issue，跳过创建"
-            exit 0
-          fi
-          gh issue create --title "${TITLE}" --body \
-            "\`git pull --rebase --autostash\` 失败，工作区已 abort 回变基前状态。
-          本轮抓取到的数据可能未被提交（预报快照不可追补，请尽快人工处理）。
-
-          本轮运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败，不影响主流程"
+            --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败（权限或 gh 版本），不影响数据快照"
 
       - name: 上传 Pages 产物
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3
         with:
           path: reports
 
       - name: 部署 GitHub Pages
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
         id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4

@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -63,6 +64,22 @@ def _load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _require_data() -> None:
+    """运行数据不在主分支 git 里（在 data 分支单提交快照中）。
+
+    本地全新克隆未取回数据时跳过 golden 对拍；CI 里缺数据说明恢复步骤失败，
+    必须响亮报错而不是静默跳过（否则安全网被悄悄绕过）。
+    """
+    data = Path(__file__).resolve().parents[1] / "data"
+    if (data / "forecasts").is_dir() and (data / "obs").is_dir():
+        return
+    msg = ("缺少运行数据 data/（主分支只存代码，运行数据在 data 分支单提交快照；"
+           "本地执行 `git fetch origin data && git archive FETCH_HEAD data reports | tar -x` 取回）")
+    if os.environ.get("CI"):
+        pytest.fail(msg)
+    pytest.skip(msg)
+
+
 def _peak_rss_mb() -> float:
     """进程峰值 RSS（MB）。`ru_maxrss` 是**单调**高水位（不是进程当前内存）。"""
     import resource
@@ -72,8 +89,7 @@ def _peak_rss_mb() -> float:
 @pytest.fixture(scope="session")
 def frozen_report():
     """用冻结窗口构建一次报告（session 级：对拍与预算共用，不重复花 100 秒）。"""
-    import os
-
+    _require_data()
     os.environ.setdefault("TZ", "Asia/Shanghai")
     from weather_eval.config import load_config
     from weather_eval.evaluate import build_report
@@ -146,6 +162,7 @@ def test_window_is_settled():
     from weather_eval.provenance import newest_obs_hour
     from weather_eval.timeutil import iso, parse_iso
 
+    _require_data()
     win = _load(WINDOW_PATH)
     end = parse_iso(win["end_dt"])
     settle = int(win.get("settle_hours") or 0)
@@ -179,6 +196,7 @@ def test_frozen_inputs_unchanged():
     """
     from weather_eval.provenance import obs_input_digest
 
+    _require_data()
     base = _load(BASELINE_PATH)
     frozen = ((base.get("inputs") or {}).get("obs")) or {}
     assert frozen.get("sha256"), (
@@ -218,8 +236,7 @@ def test_determinism_two_builds():
     为什么不比较完整 dict 而只比较对外数字：完整 dict 含 generated_at 之类
     随运行时刻变化的字段，那是**应该**变的。可复现性指的是结论可复现。
     """
-    import os
-
+    _require_data()
     os.environ.setdefault("TZ", "Asia/Shanghai")
     from weather_eval.config import load_config
     from weather_eval.evaluate import build_report

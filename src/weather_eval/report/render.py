@@ -34,6 +34,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -716,6 +717,25 @@ def _reports_root() -> Path:
     ))
 
 
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _sync_static_assets(root: Path) -> None:
+    """把包内静态资源同步到报告根（reports/ 是运行产物，不入主分支 git）。
+
+    ECharts 模板按 ``{{ base }}vendor/echarts.min.js`` 引用；源码里只保留
+    一份（src/weather_eval/report/static/），渲染时补进输出目录，使全新
+    克隆/空 reports/ 也能独立生成可用的报告。
+    """
+    src = _STATIC_DIR / "echarts.min.js"
+    if not src.is_file():
+        return
+    dst = root / "vendor" / "echarts.min.js"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if not dst.is_file() or dst.stat().st_size != src.stat().st_size:
+        shutil.copyfile(src, dst)
+
+
 def _list_archives(root: Path) -> list[str]:
     """扫描月度归档目录，返回月份列表（新→旧，如 ["2026-08", "2026-07"]）。"""
     monthly_dir = root / "monthly"
@@ -1034,6 +1054,7 @@ def write_live_report(report_data: dict, station_labels: dict[str, str] | None =
     write_monthly_report，两榜分工见模块 docstring。"""
     root = _reports_root()
     root.mkdir(parents=True, exist_ok=True)
+    _sync_static_assets(root)
     out = root / "index.html"
     _atomic_write_text(out, render_report_html(
         report_data, base="./", archives=_list_archives(root),
@@ -1052,6 +1073,7 @@ def write_monthly_report(report_data: dict, station_labels: dict[str, str] | Non
     root = _reports_root()
     monthly_dir = root / "monthly"
     monthly_dir.mkdir(parents=True, exist_ok=True)
+    _sync_static_assets(root)
     month = report_data["meta"]["period_label"]
     out = monthly_dir / f"{month}.html"
     if out.exists() and not force:

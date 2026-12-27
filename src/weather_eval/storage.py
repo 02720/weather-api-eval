@@ -1,10 +1,11 @@
 """数据存档层。
 
-所有数据以 JSON 落盘到 <项目根>/data/ 下，并在 git 中跟踪：
+所有数据以 JSON 落盘到 <项目根>/data/ 下，当前快照由 data 分支的单个提交承载
+（main 分支忽略 data/，运行数据不进入 git 历史）：
   data/obs/{station_id}/{YYYY-MM}.json           观测（按时间键去重合并）
   data/forecasts/{station_id}/{model}/{issue}.json  起报快照（幂等，当月的热层）
   data/forecasts/{station_id}/{model}/{YYYY-MM}.json.gz  已结束月份的月度 bundle（冷层）
-  data/metrics/{period}/{file}.json              评估结果（月度摘要纳入 git，见 §体积治理）
+  data/metrics/{period}/{file}.json              评估结果（月度摘要随快照长期保存，见 §体积治理）
   data/manifest/{period}.json                    哈希链清单
 
 写入采用"临时文件 + 原子 rename"避免半文件；观测月文件与预报快照的读-改-写

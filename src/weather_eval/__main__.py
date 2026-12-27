@@ -554,12 +554,13 @@ def write_eval_data_export(data: dict) -> Path:
       per_station（分站×分模型）、衰减曲线、score_trend、覆盖度与来源构成。
     * **体积（结果 ≠ 原料）**：全量字典约 8 MB，其中逐样本图表原料与逐桶
       明细/参照窗口占 2/3 且可从快照重算——只导出结果层 + 浮点收敛到展示
-      精度后约 1.5 MB。它随 reports/ 入库（外部程序亦可直接取仓库文件），
-      每天三轮的 git 增量由现有体积治理（compact/footprint 看门狗）监控；
-      若长期涨势需要回收，属人工决策（见 README「历史体积的人工回收」）。
+      精度后约 1.5 MB。它随 reports/ 写入 data 分支的单提交快照（main 忽略
+      data/ 与 reports/，运行数据不进入 git 历史）；当前快照体积由
+      compact/footprint 看门狗监控。
     * **随 action 自动更新**：挂在 _update_live_report 尾部——all / report /
       monthly 每一轮都会顺带重写本文件。外部调用入口是 Pages（reports/ 即
-      部署根目录），稳定 URL 形如 ``https://<owner>.github.io/<repo>/eval_all.json``。
+      部署根目录），稳定 URL 形如 ``https://<owner>.github.io/<repo>/eval_all.json``；
+      raw 直链在 data 分支：``https://raw.githubusercontent.com/<owner>/<repo>/data/reports/eval_all.json``。
     * **schema 版本化**：``weather-eval/export@v2``（v1 曾为全量字典，已被
       结果层白名单取代）；exported_at 为北京时。months_available 指向逐月
       冻结结论 data/metrics/{m}/summary.json——本文件只承载跨月累计窗口
@@ -819,8 +820,8 @@ def cmd_archive(args):
     """把 issue 早于保留窗口的旧快照 gzip 归档（P3-5）。
 
     默认 dry-run 只列出候选；--apply 才真正压缩并删除源 .json。评估读取侧对
-    .json/.json.gz 一视同仁，归档不改变任何指标口径。git 侧表现为"删除 N 个
-    .json + 新增 N 个 .json.gz"，随下一次自动提交入库。"""
+    .json/.json.gz 一视同仁，归档不改变任何指标口径。结果随下一轮 data 分支
+    单提交快照更新。"""
     from .storage import archive_old_snapshots
     candidates = archive_old_snapshots(args.days, apply=False)
     n = len(candidates)
@@ -1021,7 +1022,8 @@ def cmd_footprint(args):
     log.info("  └ 清单/其他            ：%.1f MB / %d 个文件",
              (fp["manifest_bytes"] + fp["other_bytes"]) / 1e6,
              fp["manifest_files"] + fp["other_files"])
-    log.info(".git/      ：%.1f MB（历史不可逆：删掉的文件仍留在历史里）", git_bytes / 1e6)
+    log.info(".git/      ：%.1f MB（main 只含代码历史；运行数据在 data 分支单提交快照中）",
+             git_bytes / 1e6)
     # reports/ 此前完全不在看门狗视野里（对抗式审查 P0-3）：它是"每轮全量重写、
     # 且体积是冷层 bundle 三倍"的产物，却无人测量。补上之后，".git 涨了"这类
     # 归因才不会一律落到 data/ 头上。
