@@ -1926,17 +1926,17 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
    直接发布该时效的 `(Q_track(N), T_track(N), P_track(N))`（发布时四舍五入到 2 位小数），不做跨时效平均。
 2. **`score_trend` 得分走势**：`trend[track]["overall"/"temp"/"precip"][m]["Nd"]` **直接读取对应分时效榜行的
    同一字段值**（`==` 逐位相等，不是重算一份再 round）——保证“榜单曲线永不分叉”是代码构造级恒等式。
-3. **三张主榜 `all`、`hourly`、`daily`**（修复 v15 三榜共用同一 `rows` 的问题）：
-   主榜窗口固定为**未来 1~`main_leads` 天（默认 7 天）**，窗口内第 `ℓ` 天权重为指数衰减几何权重
-   `w_ℓ ∝ 0.5^((ℓ−1)/lead_half_life_days)`（默认半衰期 3.5 天，归一到和为 1；第 1 天权重约 0.240、
-   第 7 天约 0.073）。令 `L_max` 为该轨配置最大时效与 `main_leads` 的较小者：
+3. **三张主榜 `all`、`hourly`、`daily`**（各自轨道独立合成）：
+   主榜窗口为**未来 1~`main_leads` 天（默认 16 天，全时效覆盖）**，窗口内第 `ℓ` 天权重为指数衰减几何权重
+   `w_ℓ ∝ 0.5^((ℓ−1)/lead_half_life_days)`（默认半衰期 5.0 天，第 1 天权重约 0.135、第 8 天约 0.058、
+   第 16 天约 0.021，16 天合计占 100%）。令 `L_max` 为该轨配置最大时效与 `main_leads` 的较小者：
    - `score`（发布值 `round(q_main, 2)`）在未四舍五入的 `Q(ℓ)` 有效时效集 `V_Q = {ℓ∈1..L_max : Q(ℓ) 非空}`
      上按 `w_ℓ` 归一平均：`Q_main = Σ_{ℓ∈V_Q} w_ℓ Q(ℓ) / Σ_{ℓ∈V_Q} w_ℓ`。
    - `temp_score`、`precip_score` 分别在各自的非空时效集 `V_T`、`V_P` 上按同一 `w_ℓ` 归一平均
      （**单维分各自可见**）。当三集合相同（所有全覆盖达标源）时，`Q_main = α·temp + (1−α)·precip` 精确成立；
      部分时效缺测的源也严格满足 `score` 等于其 `V_Q` 上逐时效 `Q(ℓ)` 的加权均值（无填 50、无填 0）。
    - `all` 主榜行另附 `hourly_score`、`daily_score`、`track_gap`（小时主榜分 − 日主榜分）供核对两轨一致性。
-   - `coverage` = `V_Q` 的权重和 `Σ_{ℓ∈V_Q} w_ℓ`（即主榜窗口内有时效综合分的权重占比）；`coverage_temp`、
+   - `coverage` = `V_Q` 的权重和（即 1~16 天全时效权重中该源有综合分的比例，仅作披露、不作门槛）；`coverage_temp`、
      `coverage_precip` 分别是 `V_T`、`V_P` 的权重和。
 
 行内子分诊断字段：`temp_skill = temp_score`、`precip_skill = precip_score`；
@@ -1947,27 +1947,19 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
 挽回了因雨时相位错位损失的晴雨分）。其余如 `r_anom`、`amt_skill`（行内额外线性比值列，非 `precip_amount_skill`）、
 `ord_skill`、ETS/POD/FAR 等保持原诊断列含义，**不作为 v16 额外入分项**（表头提示已标注“诊断参考列”）。
 
-### 21.6 考卷、覆盖与排名资格（不填分、只分“参不参排名”）
+### 21.6 不按固定考卷设门槛、覆盖透明披露的排名规则（2026-12-27 按用户反馈修订）
 
-* **观测侧考卷与块权重**（`build_obs_exam_v16`，只读 `obs_maps`）：
-  每块的“观测有效站日数” `obs_days_k` 取窗口内各站有 ≥`daily_min_hours`（默认 20）个有效小时观测的天数均值
-  （具体为 `Σ_站 有效观测小时数 / (24·站数)`）。`exam_mask_k = (obs_days_k ≥ 1.0)`（若全 False 则退回 `obs_days_k > 0`），
-  基础块权重 `bw_k = obs_days_k / 7`（考卷外为 0）。`obs_exam` 不读任何预报源——既不需要 v15 的“16 个冻结设计队列”
-  名单，也不会出现缺设计源时回退全体参评源 `range(M)` 的池依赖。
-* **主榜正式排名资格 `qualified`**（`all`、`hourly`、`daily` 分别判定）：
-  `score`、`temp_score`、`precip_score` 均非空 **且** `coverage ≥ min_coverage_rank`（0.90）**且**
-  `n_blocks ≥ min_rank_blocks_eff`，其中
-  `n_blocks` 为主榜窗口内至少一个时效两维样本数均达 `min_sample` 的考卷周块数，
-  `min_rank_blocks_eff = min(min_rank_blocks(12), max(1, ceil(min_rank_block_frac(0.65) × n_exam_blocks)))`
-  （18 个考卷块 → **12 块**；4 块月报 → 3 块；测试单块面板自动回退）。
-* **分时效榜正式排名资格**：该时效 `score` 非空且该时效有效周块数（该格两维样本均 ≥`min_sample` 的考卷块数）
-  `≥ min_lead_blocks_eff = min(min_lead_blocks(4), max(1, n_exam_blocks // 2))`。
-* **未达标者的待遇（反“惩罚性归零”与“选择性缺考”）**：所有有数据的行**一律照常发布真实 `score`、两维分与 90% CI**
-  （块数 ≥2 时给出 bootstrap 分位参考区间），但标 `qualified = False`、`rk = None`、`tier = None`、不给夺冠率/显著性，
-  `evidence_short` 写明原因（`覆盖不足` / `样本积累中` / `证据不足`），在榜单排序与前端切换列排序时**沉在达标源之后**。
-  达标源内部按 `score` 降序，名次列显示 `_publish_bootstrap` 给出的**统计并列名次 `rk`**（相邻配对差区间跨 0 同名次，
-  如 `1, 1, 2, 2…`）；与第一名差距经配对检验 + Holm 校正不显著的标 `†`；页首 `champion_view` 以统计不可分辨集
-  `tier_models` 报“第一梯队”，不把抽样噪声领先包装成唯一冠军。
+* **观测侧块权重与阈值证据计数（只读观测、池无关）**：仍由 `build_obs_exam_v16` 只读 `obs_maps` 给出各周块权重 `bw_k`（有效观测站时比例）与阈值证据事件数 `E`；`E` 只决定阈值权重 ω，不决定某源能不能排名。不依赖任何“设计队列名单”，也不做池内拟合。
+* **主榜考未来 1~`main_leads` 天全时效（默认 16 天，即 1~16 天不截断）**：
+  每个源 `m` 先在该轨每个时效 `ℓ` 算 `Q(ℓ)`（两维齐备才非空）；对主榜，`score` 在其**实际有综合分的时效集合** `V_Q = {ℓ∈1..L_max : Q(ℓ) 非空}` 上按半衰期 `lead_half_life_days`（默认 **5.0 天**）的指数权重归一平均：
+  `Q_main = Σ_{ℓ∈V_Q} w_ℓ Q(ℓ) / Σ_{ℓ∈V_Q} w_ℓ`。
+  缺测的时效**不填 50、不填 0**，只是不进入该源自己的求和。半衰期 5.0 天的默认权重下，第 1~7 天合计占约 **69.7%**、第 8~16 天合计占约 **30.3%**（第 16 天仍有约 2.1% 权重，长时效能力完整进入总榜，同时保持“近期预报对公众决策更重要”的合理倾向）。
+* **正式排名资格（零配额、零标签）**：
+  - 主榜：`qualified = (score is not None 且 temp_score/precip_score 均非 None)`。**不设 `min_coverage_rank`、不设 `min_rank_blocks`、不设 `min_rank_block_frac`、不设 `min_lead_blocks`**——这四个门槛参数已从 `V16Config`、`DEFAULT_EVAL`、`config/stations.yaml` 和代码逻辑中彻底删除。
+  - 分时效榜：同样 `qualified = (score is not None)`（该时效 `Q` 非空要求池化样本 ≥`min_pool_samples`、湿域雨量样本 ≥`min_wet_samples`——这仅是“能否算出一个有效分”的最小数据量要求，不是考卷门槛）。
+  - **所有测出综合分的源一律 `qualified=True`、正常按分数排序并给统计并列 `rk`/`tier`/`ci90`/`sig_vs_top`**，`evidence_short = "合格"`，页面上**不再出现「覆盖不足」「样本积累中」标签**。唯一不给名次的情形是综合分本身算不出来（`score=None`，如温度或降水某维完全无数据），显示 `—`。
+  - **覆盖差异诚实披露而不惩罚**：主榜行 `coverage` 报告 `V_Q` 的权重份额（即窗口内有时效综合分的权重占比），`lead_days`/`horizon_days` 报告该源有样本的最远提前天数，`coverage_temp`/`coverage_precip` 分别报告温度与降水的时效权重覆盖。读者在「覆盖」列能直接看到一家报到第几天、覆盖了多少，自行结合分时效榜判断。
+* **如何理解不同覆盖长度的源并排排名**：v16 是零外部基线的绝对/判别效用尺（不是“相对本档均值 z 分”）。各源在自己的预报时段上按同一把尺计分；由于降水分和温度分都不把长时效截成 0（长时效自然向效用/无技巧中位回落而非归零），覆盖短的源与覆盖全 16 天的源在主榜上的差距主要体现在其自身时段内的真实表现，而覆盖长短本身完全透明可见。若只想看**严格同题同日**的硬对比，可直接切到「提前 N 天」的 48 张分时效榜——它们按 `Q(ℓ)` 单点计分，完全不受各家最远时效不同的影响。
 
 ### 21.7 统计不确定性（全部 51 张榜统一覆盖）
 
@@ -1993,8 +1985,8 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
 | `score_composite_alpha` | `alpha` | 0.5 | 价值 | 温度分权重 α（降水权重 1−α） |
 | `score_v16_beta_occ` | `beta_occ` | 0.7 | 价值 | 降水分中晴雨/等级判别（MCC）权重 β |
 | `daily_track_weight` | `daily_track_weight` | 0.5 | 价值 | 日轨相对小时轨的合成权重（小时:日 = 1:0.5 = 2:1） |
-| `score_v16_main_leads` | `main_leads` | 7 | 价值 | 主榜固定窗口最长时效（天，1..main_leads） |
-| `score_v16_lead_half_life_days` | `lead_half_life_days` | 3.5 | 价值 | 主榜时效权重半衰期（天） |
+| `score_v16_main_leads` | `main_leads` | 16 | 价值 | 主榜窗口最长时效（天，默认 1~16 天全时效，不限定为 1~7 天） |
+| `score_v16_lead_half_life_days` | `lead_half_life_days` | 5.0 | 价值 | 主榜时效权重半衰期（天，近重远轻：第 8~16 天合计权重约 30%） |
 | `score_v16_hourly_radius` | `hourly_radius` | 3 | 技术 | 小时晴雨二元对称膨胀半径（小时；进块指纹，改则重算块缓存） |
 | `score_v16_tanh_scale` | `tanh_scale` | 1.0 | 技术 | MCC/CCC → [0,100] 的 tanh 刻度 κ（0 = 纯线性） |
 | `score_v16_temp_u1_weight` | `temp_u1_weight` | 0.5 | 价值 | 温度分中连续温差效用 u1 的权重（其余为 ±2°C 达标率） |
@@ -2002,10 +1994,6 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
 | `score_v16_min_thr_events` | `min_thr_events` | 30.0 | 技术 | 阈值进入计分的最低观测独立事件数 E_min |
 | `score_v16_min_pool_samples` | `min_pool_samples` | 20 | 技术 | 单时效发布分数所需的池化最低配对样本数 |
 | `score_v16_min_wet_samples` | `min_wet_samples` | 10 | 技术 | 湿域雨量 CCC 所需的池化最低湿样本数 |
-| `score_v16_min_coverage_rank` | `min_coverage_rank` | 0.90 | 技术 | 主榜参与正式排名的最低窗口时效覆盖 |
-| `score_v16_min_rank_blocks` | `min_rank_blocks` | 12 | 技术 | 主榜有效周块门槛上限（绝对块数） |
-| `score_v16_min_rank_block_frac` | `min_rank_block_frac` | 0.65 | 技术 | 有效周块门槛占考卷总块数比例上限（短窗口自适应） |
-| `score_v16_min_lead_blocks` | `min_lead_blocks` | 4 | 技术 | 分时效榜有效周块门槛上限 |
 | `score_v16_seed` | `seed` | 20261227 | 技术 | 配对块 bootstrap 随机种子（全部 51 张榜共用抽样矩阵） |
 <!-- V16_PARAMS_TABLE_END -->
 

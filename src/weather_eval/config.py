@@ -18,8 +18,8 @@ DEFAULT_EVAL = {
                                        # 无硬截断、无展示增益。v9~v15 保留供历史回放。
     # ---- skill-v16（2026-12）统一无参照内核：一套公式贯穿 51 张榜 ----
     "score_v16_beta_occ": 0.70,              # 降水分中晴雨/等级判别占比（其余为湿域雨量 CCC）
-    "score_v16_main_leads": 7,               # 主榜固定考卷窗口：未来 1~7 天
-    "score_v16_lead_half_life_days": 3.5,     # 主榜时效权重半衰期（天）
+    "score_v16_main_leads": 16,              # 主榜考卷窗口：未来 1~16 天全时效（不截断为 1~7 天）
+    "score_v16_lead_half_life_days": 5.0,     # 主榜时效权重半衰期（天，近重远轻）
     "score_v16_hourly_radius": 3,            # 小时晴雨对称邻域膨胀半径（小时）
     "score_v16_tanh_scale": 1.0,             # MCC/CCC → [0,100] 光滑有界刻度 κ（0=纯线性）
     "score_v16_temp_u1_weight": 0.5,         # 温度分中连续温差效用权重（其余为 ±2°C 达标率）
@@ -27,10 +27,6 @@ DEFAULT_EVAL = {
     "score_v16_min_thr_events": 30.0,        # 阈值进入计分的最低观测独立事件数
     "score_v16_min_pool_samples": 20,        # 跨块汇总发布单时效分数所需最低配对样本数
     "score_v16_min_wet_samples": 10,         # 湿域雨量 CCC 所需最低汇总湿样本数
-    "score_v16_min_coverage_rank": 0.90,     # 主榜正式排名的窗口时效覆盖下限
-    "score_v16_min_rank_blocks": 12,         # 主榜正式排名的最多有效周块门槛（12 块）
-    "score_v16_min_rank_block_frac": 0.65,   # 块数门槛占考卷块数比例上限（月榜自适应折算）
-    "score_v16_min_lead_blocks": 4,          # 分时效榜正式排名的有效周块门槛
     "score_v16_seed": 20261227,              # 配对块 bootstrap 固定随机种子
     # ---- skill-v15（2026-12）全谱降水 + 时间连续性 + 单一综合分 ----
     "score_v15_beta_occ": 0.70,

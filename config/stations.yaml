@@ -120,8 +120,8 @@ eval:
   score_scheme: skill-v16
   # —— skill-v16：温度效用 + 多阈值邻域 MCC + 湿域 CCC 单一综合分 ——
   score_v16_beta_occ: 0.70
-  score_v16_main_leads: 7
-  score_v16_lead_half_life_days: 3.5
+  score_v16_main_leads: 16
+  score_v16_lead_half_life_days: 5.0
   score_v16_hourly_radius: 3
   score_v16_tanh_scale: 1.0
   score_v16_temp_u1_weight: 0.5
@@ -129,10 +129,6 @@ eval:
   score_v16_min_thr_events: 30.0
   score_v16_min_pool_samples: 20
   score_v16_min_wet_samples: 10
-  score_v16_min_coverage_rank: 0.90
-  score_v16_min_rank_blocks: 12
-  score_v16_min_rank_block_frac: 0.65
-  score_v16_min_lead_blocks: 4
   score_v16_seed: 20261227
   # —— skill-v15：全谱降水(≥0.1mm) + 时间容差 + 单一综合分 Q（一榜一分） ——
   score_v15_beta_occ: 0.70

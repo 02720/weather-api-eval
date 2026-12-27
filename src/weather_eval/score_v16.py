@@ -27,21 +27,20 @@
   - 每个 ``(模型, 时效 ℓ, 轨)`` 先由跨块**加权充分统计量**算一次 ``Q(ℓ)/T(ℓ)/P(ℓ)``；
   - ``hourly:Nd / daily:Nd / all:Nd`` 直接发布该时效的 ``Q/T/P``；
   - ``score_trend`` 直接读取分时效榜行的同一字段（逐位一致）；
-  - 主榜 ``hourly / daily / all`` 对各自轨道 ``1..main_leads``（默认 7 天）按半衰期
-    ``lead_half_life_days``（默认 3.5 天）的指数权重聚合：``score`` 在 ``Q`` 有效时效集
+  - 主榜 ``hourly / daily / all`` 对各自轨道 ``1..main_leads``（默认 16 天全时效）按半衰期
+    ``lead_half_life_days``（默认 5.0 天）的指数权重聚合：``score`` 在 ``Q`` 有效时效集
     ``V_Q`` 上平均（恒有 ``score = Σ w_ℓ Q(ℓ)``），``temp_score``/``precip_score`` 在各自
     有效时效集 ``V_T``/``V_P`` 上平均（**单维分各自可见**——某源只有温度证据时仍发布其真实
     ``temp_score``，但 ``score`` 因缺降水判 None）；在 ``V_Q = V_T = V_P``（全覆盖源）上
     同时严格满足 ``score = α·temp_score + (1−α)·precip_score``。``coverage`` 即 ``V_Q``
     的时效权重份额（并披露 ``coverage_temp``/``coverage_precip``）。
-* **同考卷、池无关、诚实的覆盖资格**：
-  - 考卷块集合与块权重 ``bw_k``、阈值证据权重 ``ω_k`` 全部来自**观测与日历**
-    （``obs_exam``，只读 ``obs_maps``），不读任何预报源成绩；
-  - 主榜只在 ``coverage ≥ min_coverage_rank``（默认 0.90）且有效周块数
-    ``n_blocks ≥ min_rank_blocks_eff`` 时给正式名次；分时效榜要求该时效有效周块数达标；
-  - 不满足资格者**照常发布自己的真实分数与维度分**（不填基线分、不按 0 罚），
-    标 ``qualified=False``、``rk=None``、``evidence_short`` 写明"覆盖不足 / 样本积累中"，
-    由统一排序放在达标源之后；
+* **池无关、按各源实际覆盖排名（不设固定考卷资格线）**：
+  - 块权重 ``bw_k``、阈值证据权重 ``ω_k`` 全部来自**观测与日历**（``obs_exam``，只读
+    ``obs_maps``），不读任何预报源成绩；
+  - 主榜与分时效榜都**不设固定考卷覆盖门槛或周块配额门槛**：只要该源综合分 ``score``
+    非空（温度与降水两维证据同时达到最低样本门槛），一律 ``qualified=True`` 参与正式排名、
+    正常发布 CI、统计并列 ``rk`` 与 ``tier``，不贴"覆盖不足/样本积累中"标签；覆盖到第几天、
+    覆盖比例多少通过 ``coverage``/``lead_days`` 如实展示。缺测时效不填 0 也不填 50；
   - 增删任何源不改变其它源的 ``score/temp_score/precip_score/coverage/qualified/ci90``。
 * **统计不确定性**：全部 51 张榜共用同一组 7 天块多项式重抽样（配对 bootstrap，
   固定 seed），通过 ``_publish_bootstrap`` 发布 90% CI、统计并列档位 ``tier`` 与并列
@@ -81,8 +80,8 @@ class V16Config:
     temp_u1_weight: float = 0.5      # 温度分中连续温差效用权重，其余为 ±2°C 达标率
     tanh_scale: float = 1.0          # MCC/CCC → 0~100 的光滑有界刻度 κ（0 = 纯线性）
 
-    main_leads: int = 7
-    lead_half_life_days: float = 3.5
+    main_leads: int = 16
+    lead_half_life_days: float = 5.0
     full_leads: int = 16
     hourly_radius: int = 3          # 小时晴雨邻域膨胀半径（小时；0 = 严格对齐）
 
@@ -97,10 +96,6 @@ class V16Config:
     min_pool_samples: int = 20      # 跨块汇总后发布单时效分数的最低样本数
     min_wet_samples: int = 10       # 湿域雨量 CCC 所需的最低汇总湿样本数
 
-    min_coverage_rank: float = 0.90
-    min_rank_blocks: int = 12
-    min_rank_block_frac: float = 0.65
-    min_lead_blocks: int = 4
 
     bootstrap_runs: int = 400
     seed: int = 20261227
@@ -467,9 +462,6 @@ def score_panel(
     if n_exam <= 0 or float(bw.sum()) <= 0.0:
         return _empty_result(model_list, cfg, L, "考卷内没有有效观测块")
 
-    min_blocks_eff = int(min(int(cfg.min_rank_blocks),
-                             max(1, int(math.ceil(float(cfg.min_rank_block_frac) * n_exam)))))
-    min_lead_blocks_eff = int(min(int(cfg.min_lead_blocks), max(1, n_exam // 2)))
     thr_w = {
         "hourly": _thr_weights(cfg, "hourly", e_h_win),
         "daily": _thr_weights(cfg, "daily", e_d_win),
@@ -619,9 +611,8 @@ def score_panel(
             cb_mask = (cell_ok_h if name == "hourly" else
                        cell_ok_d if name == "daily" else cell_ok_all)[:, :, :lmx]
             nb_cnt = (cb_mask.any(axis=2) & exam_mask[None, :]).sum(axis=1).astype(np.int64)
-            elig = (np.isfinite(qm) & np.isfinite(tm) & np.isfinite(pm)
-                    & (cov >= float(cfg.min_coverage_rank))
-                    & (nb_cnt >= min_blocks_eff))
+            # 不设固定考卷资格线：两维齐备且 Q 非空即参与正式排名；覆盖差异只披露不罚
+            elig = np.isfinite(qm) & np.isfinite(tm) & np.isfinite(pm)
 
             occ_l, amt_l = occ_lead[name]
             ocs = np.where(vp, occ_l[:, :lmx], 0.0) * lw[None, :]
@@ -668,7 +659,7 @@ def score_panel(
             nb_l = ((cell_ok_h if trk == "hourly" else
                      cell_ok_d if trk == "daily" else cell_ok_all)[:, :, li]
                     & exam_mask[None, :]).sum(axis=1).astype(np.int64)
-            elig_l = np.isfinite(q0) & (nb_l >= min_lead_blocks_eff)
+            elig_l = np.isfinite(q0)
             cov_l = np.where(n_exam > 0, nb_l.astype(np.float64) / max(1, n_exam), 0.0)
             # 小时容差晴雨分（occ_h）与严格晴雨分
             # occ_lead["hourly"][0] 即 qo_h
@@ -825,20 +816,10 @@ def score_panel(
                 r["ci_unstable"] = bool(abs(bcd) > 2.0)
 
         if not elig:
-            if qv is None:
-                short, note = "证据不足", "综合分需要温度与降水两维有效证据（缺测不作 0 或 50 填充）"
-            elif bname in MAIN_NAMES and nb_v < min_blocks_eff:
-                short = "样本积累中"
-                note = f"有效周块不足（{nb_v} < {min_blocks_eff} 个考卷周块），列出参考分、暂不排名"
-            elif bname in MAIN_NAMES and cov_v < float(cfg.min_coverage_rank):
-                short = "覆盖不足"
-                note = (f"主榜窗口（1~{main_lmax[bname]} 天）时效覆盖 {cov_v:.1%} "
-                        f"< {float(cfg.min_coverage_rank):.0%}，列出参考分、暂不排名")
-            elif bname not in MAIN_NAMES and nb_v < min_lead_blocks_eff:
-                short = "样本积累中"
-                note = f"该时效有效周块不足（{nb_v} < {min_lead_blocks_eff} 块），列出参考分、暂不排名"
-            else:
-                short, note = "证据不足", "证据未达到排名门槛"
+            # 仅在 score 为空（温度或降水缺一、或样本不足以算出有效指标）时不排名；
+            # 不再按覆盖比例或周块数贴标签取消资格
+            short = "证据不足"
+            note = "综合分需要温度与降水两维同时有效（缺测不填 0 或 50）"
             r["evidence_short"] = short
             r["evidence_note"] = note
         else:
@@ -924,12 +905,8 @@ def score_panel(
         "min_sample": int(cfg.min_sample),
         "min_pool_samples": int(cfg.min_pool_samples),
         "min_wet_samples": int(cfg.min_wet_samples),
-        "min_coverage_rank": float(cfg.min_coverage_rank),
-        "min_rank_blocks": min_blocks_eff,
-        "min_rank_blocks_configured": int(cfg.min_rank_blocks),
-        "min_rank_block_frac": float(cfg.min_rank_block_frac),
-        "min_lead_blocks": min_lead_blocks_eff,
-        "min_lead_blocks_configured": int(cfg.min_lead_blocks),
+        "ranking_rule": ("no fixed-exam quota: every model with non-null composite score "
+                         "is ranked; coverage is disclosed only"),
         "n_exam_blocks": n_exam,
         "n_blocks_total": K,
         "exam_block_starts": [str(blocks[k]["start"])[:10] for k in np.flatnonzero(exam_mask)],
@@ -958,10 +935,12 @@ def score_panel(
             "Q_occ 与 Q_amt 均按 50+50·tanh(κs)/tanh(κ)（κ=1）映射：100=完美、"
             "50=无技巧（恒报晴/恒报雨/随机同为 50）；温度分是纯绝对效用分（50 为效用中点而非参照分，误差 0 为 100）。"
             "全链路无硬截断、零气候/免费基线。"
-            "所有分时效榜与得分走势直接发布该时效内核分；主榜为 1~7 天各时效分按半衰期 3.5 天"
+            f"所有分时效榜与走势直接发布该时效内核分；主榜为 1~{int(cfg.main_leads)} 天"
+            f"各时效分按半衰期 {float(cfg.lead_half_life_days):g} 天"
             "的加权平均（temp/precip 维分在各自有效时效集上平均、单维分各自可见，score 须两维齐备）。"
-            "主榜参与排名需覆盖≥90% 且有效周块数达标；其余源列出真实分数标"
-            "覆盖不足/样本积累中，不排名、不填基线。全部 51 张榜共享 7 天块配对 bootstrap "
+            "默认主榜覆盖未来 1~16 天全时效。不设固定考卷覆盖/周块排名门槛：只要综合分非空即参与正式排名"
+            "并发布 CI 与统计并列名次；覆盖到第几天仅如实披露。"
+            "缺测不填基线。全部 51 张榜共享 7 天块配对 bootstrap "
             "90% CI、并列档位与 Holm 校正。"
         ),
     }
@@ -1003,10 +982,6 @@ def config_from_mapping(
         min_sample=int(min_sample if min_sample is not None else _g("min_sample", base.min_sample)),
         min_pool_samples=int(_g("score_v16_min_pool_samples", base.min_pool_samples)),
         min_wet_samples=int(_g("score_v16_min_wet_samples", base.min_wet_samples)),
-        min_coverage_rank=float(_g("score_v16_min_coverage_rank", base.min_coverage_rank)),
-        min_rank_blocks=int(_g("score_v16_min_rank_blocks", base.min_rank_blocks)),
-        min_rank_block_frac=float(_g("score_v16_min_rank_block_frac", base.min_rank_block_frac)),
-        min_lead_blocks=int(_g("score_v16_min_lead_blocks", base.min_lead_blocks)),
         bootstrap_runs=int(bootstrap_runs if bootstrap_runs is not None
                            else _g("bootstrap_runs", base.bootstrap_runs)),
         seed=int(_g("score_v16_seed", base.seed)),

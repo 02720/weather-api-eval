@@ -229,8 +229,7 @@ def _panel_from_pt(pt, models: list[str], blocks: list[dict], *,
 
 def _cfg(**kw) -> V16Config:
     base = dict(bootstrap_runs=40, seed=123, min_sample=2, min_pool_samples=12,
-                min_wet_samples=4, min_thr_events=10, evidence_ref_events=50.0,
-                min_rank_blocks=3, min_rank_block_frac=0.4, min_lead_blocks=2)
+                min_wet_samples=4, min_thr_events=10, evidence_ref_events=50.0)
     base.update(kw)
     return V16Config(**base)
 
@@ -353,7 +352,7 @@ def test_long_lead_precip_no_zeros_and_separates_skill():
     models = list(specs)
     pt, blocks, obs_exam, _, _ = _make_pt(specs, n_blocks=12, lead_days=16)
     panel = _panel_from_pt(pt, models, blocks)
-    res = score_panel(panel, models, 16, 16, _cfg(min_rank_blocks=5), obs_exam=obs_exam)
+    res = score_panel(panel, models, 16, 16, _cfg(), obs_exam=obs_exam)
 
     # 51 张榜齐全（1 主总 + 2 分辨率 + 48 分时效）
     assert set(res["boards"]) == {"all", "hourly", "daily"}
@@ -527,7 +526,7 @@ def test_cloudburst_false_alarm_penalized_more_than_drizzle():
 # ---------------------------------------------------------------- 6. 覆盖资格、缺测不伪造、一榜一分
 
 
-def test_missing_and_coverage_eligibility_no_imputation():
+def test_partial_coverage_ranked_without_labels_and_missing_not_faked():
     specs = {
         "full": {"kind": "noisy", "shift_h": 1.0, "phase_jitter_h": 1.0, "temp_err": 0.8},
         "short": {"kind": "perfect", "cover_leads": 3},  # 只报前 3 天且完美 → 若按覆盖格平均会虚高
@@ -539,18 +538,19 @@ def test_missing_and_coverage_eligibility_no_imputation():
     pt, blocks, obs_exam, _, _ = _make_pt(specs, n_blocks=10, lead_days=10)
     # temp_only 的 rain 在 _make_pt 里设为 None，日轨聚合 slot["n_rain"]=0 → rain None，自然缺降水
     panel = _panel_from_pt(pt, models, blocks)
-    cfg = _cfg(min_coverage_rank=0.90, min_rank_blocks=5, min_rank_block_frac=0.6, min_lead_blocks=2)
+    cfg = _cfg()
     res = score_panel(panel, models, 10, 10, cfg, obs_exam=obs_exam)
 
     main = res["boards"]["all"]
-    # full 达标；short 覆盖不足 → 有真实分数但不排名；few_blocks 块数不足 → 样本积累中
-    assert main["full"]["qualified"] is True and main["full"]["rk"] is not None
-    assert main["short"]["score"] is not None and main["short"]["precip_score"] is not None
-    assert main["short"]["qualified"] is False and main["short"]["rk"] is None
-    assert main["short"]["evidence_short"] in ("覆盖不足", "样本积累中")
-    assert main["few_blocks"]["score"] is not None
-    assert main["few_blocks"]["qualified"] is False and main["few_blocks"]["rk"] is None
-    assert main["few_blocks"]["evidence_short"] == "样本积累中"
+    # 新规则（不设固定考卷）：只要有综合分（两维齐备）就正常参与正式排名，不贴覆盖/周块标签
+    for m in ("full", "short", "few_blocks"):
+        r = main[m]
+        assert r["score"] is not None and r["temp_score"] is not None and r["precip_score"] is not None
+        assert r["qualified"] is True and r["rk"] is not None and r["ci90"] is not None
+        assert r["evidence_short"] == "合格"
+    # 覆盖差异通过 coverage 与 lead_days 如实披露（short 只报 1~3 天）
+    assert main["short"]["coverage"] < main["full"]["coverage"]
+    assert main["short"]["lead_days"] <= 3 < main["full"]["lead_days"]
     # 单维证据不撑出综合分：temp_only 有温度分、无降水分、综合分为 None（绝不拿温度分当综合分！）
     assert main["temp_only"]["temp_score"] is not None
     assert main["temp_only"]["precip_score"] is None
@@ -733,8 +733,6 @@ def test_build_report_v16_end_to_end_and_render_html(tmp_path, monkeypatch):
         "score_scheme": "skill-v16",
         "hourly_lead_days": 6, "daily_max_offset_days": 6,
         "min_sample": 3,
-        "score_v16_min_rank_blocks": 2, "score_v16_min_rank_block_frac": 0.4,
-        "score_v16_min_lead_blocks": 1, "score_v16_min_coverage_rank": 0.7,
         "score_v16_min_pool_samples": 10, "score_v16_min_wet_samples": 3,
         "score_v16_min_thr_events": 5, "score_v16_evidence_ref_events": 30.0,
         "min_board_neff": 1, "min_board_neff_rain": 1, "min_board_neff_daily": 1,
@@ -858,8 +856,6 @@ def test_block_cache_shared_between_v15_and_v16_both_directions(tmp_path, monkey
         cfg_d = dict(DEFAULT_EVAL)
         cfg_d.update({
             "hourly_lead_days": 6, "daily_max_offset_days": 6, "min_sample": 2,
-            "score_v16_min_rank_blocks": 2, "score_v16_min_rank_block_frac": 0.3,
-            "score_v16_min_lead_blocks": 1, "score_v16_min_coverage_rank": 0.5,
             "score_v16_min_pool_samples": 6, "score_v16_min_wet_samples": 2,
             "score_v16_min_thr_events": 3, "score_v16_evidence_ref_events": 20.0,
             "bootstrap_runs": 40, "enable_diagnostics": False,

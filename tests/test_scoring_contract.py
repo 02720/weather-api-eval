@@ -30,10 +30,6 @@ PARAM_KEY_TO_FIELD = {
     "score_v16_min_thr_events": "min_thr_events",
     "score_v16_min_pool_samples": "min_pool_samples",
     "score_v16_min_wet_samples": "min_wet_samples",
-    "score_v16_min_coverage_rank": "min_coverage_rank",
-    "score_v16_min_rank_blocks": "min_rank_blocks",
-    "score_v16_min_rank_block_frac": "min_rank_block_frac",
-    "score_v16_min_lead_blocks": "min_lead_blocks",
     "score_v16_seed": "seed",
 }
 
