@@ -3,17 +3,18 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-# data/ 与 reports/ 是 Action 每轮更新的运行产物：主分支只放代码，不跟踪它们。
-# 当前快照保存在 data 分支的单个提交里（每轮 force-push 覆盖，无历史累积）；
-# 本地开发可按 README「快速开始」从 data 分支取回，取回后同样被忽略。
-/data/
-/reports/
+data/**/*.lock
+# data/cache/ 是**派生缓存**（完整性摘要、报告结果），随输入指纹失效、可随时删除
+# 重建；它不是证据，不入库。原始快照与 data/metrics/ 的结论摘要仍然入库。
+data/cache/
+# data/ 与 reports/ 由 main 的单提交滚动快照跟踪（每轮 force-push 覆盖，不累积历史）。
 .env
 .env.*
 .Trash-0/
 
 # 本地工作台：离线走廊（scripts/sensitivity_corridors.py）等中间产物与报告留档
 .work/
+reports/.baseline/
 # 浏览器工具的本地截图留档（对拍报告版面用），不是项目产物
 .openchamber/
 # Trae IDE 的 HTML 分享产物（把 reports/*.html 打成 zip），不是项目产物

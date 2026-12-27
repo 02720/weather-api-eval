@@ -139,11 +139,7 @@
 
 ## 3. 快速开始
 
-> **运行数据不在主分支**：`data/`（观测与预报快照）与 `reports/`（生成的报告）是 Action 每轮更新的运行产物，由 `data` 分支的**单个提交快照**承载（每轮 force-push 覆盖，不累积 git 历史）。全新克隆后先取回当前快照，`report` 与 golden 对拍才有原料（取回后主分支同样忽略它们）：
->
-> ```bash
-> git fetch origin data && git archive FETCH_HEAD data reports | tar -x
-> ```
+> **主分支 = 代码提交历史 + 末尾单个数据快照提交**：`main` 正常记录代码变更的每次提交；当前 `data/`、`reports/` 放在末尾由 `weather-eval-bot` 创建的**单个数据快照提交**里（Action 每轮只替换这个数据提交并 `force-push`，不累积数据历史）。本地克隆即可直接用；Action 更新后同步远端请用 `git fetch origin && git reset --hard origin/main`（数据提交被改写，普通 `git pull` 会产生分叉）。
 
 ```bash
 python3.12 -m venv .venv
@@ -197,11 +193,11 @@ python -m pytest -m "not golden and not slow" -n auto
 
 起报快照是**只增不减的证据流**（实测约 170 份/天、单份中位 18.9 KB、约 2.8 MB/天；一年 ≈ 6 万文件 / 1 GB 原始 JSON）。本项目的两条地基要求它必须留在仓库里（先封存后用、事后可核验），而 git 会永久保存每一个版本——两者相加就是一个单调增长、最终让"每天自动跑三次"变成不可能的曲线。治理分四层：
 
-**第零层：把"代码历史"与"运行数据快照"分开（2026-12 起）。** 运行数据是可变状态，只需要当前快照，不需要历史版本；代码才是需要逐提交追溯的部分：
-- `main` 分支只跟踪源码、配置、测试与文档（`.gitignore` 忽略 `/data/` 与 `/reports/`），提交历史里不再出现任何一版运行数据；
-- `data` 分支只保存 `data/` 与 `reports/` 的**当前快照**，且永远是单个无父提交：每轮 Action 用临时索引 `git commit-tree` 生成根提交后 `git push --force` 覆盖。数据仍留在仓库中（取回即可用，Pages 与 raw 直链照常），但不产生逐轮累积的提交记录，仓库体积只随当前快照变化；
-- 旧历史里的运行数据版本已用 `git filter-repo` 一次性剥离（纯数据提交变空后自动裁掉，代码历史保留）；
-- 取回快照：`git fetch origin data && git archive FETCH_HEAD data reports | tar -x`；`reports/eval_all.json` 的 raw 直链在 `data` 分支上（`https://raw.githubusercontent.com/<owner>/<repo>/data/reports/eval_all.json`），Pages URL 不变。
+**第零层：代码提交历史照常追踪，运行数据只占末尾单个滚动提交（2026-12 起）。** 运行数据是可变状态，只需要当前快照；代码变更才需要逐提交追溯。`main` 的结构固定为 **代码提交历史 + 末尾单个数据快照提交 `D`**（`D` 由 `weather-eval-bot` 创建，相对父提交只改 `data/` 与 `reports/`）：
+- 每轮 Action 调用 `scripts/publish_snapshot.py`：若 `main` 顶端就是 `D`，直接用当前工作树生成 `D'` 并 `force-push` 覆盖——代码提交历史的哈希与内容逐位不变，只替换数据快照；
+- 若维护者把代码提交 `C` 推到了 `D` 之上，脚本先把 `C` 重放到 `D` 的父提交（代码历史）上得到 `C'`（保留提交信息/作者，哈希会更新），再在 `C'` 之上生成新的 `D'`——代码变更持续留在 git 历史中，且历史里始终只有一个数据快照提交；
+- 旧历史里的数百个逐轮数据提交已用 `git filter-repo` 剥离；`data/cache/` 等派生缓存仍由 `.gitignore` 排除，不进入快照；
+- 本地同步：Action 替换数据提交后请用 `git fetch origin && git reset --hard origin/main`（数据提交被改写，普通 `git pull` 会产生分叉）；`reports/eval_all.json` 的 raw 直链保持 `https://raw.githubusercontent.com/<owner>/<repo>/main/reports/eval_all.json`，Pages URL 不变。
 
 **第一层：让当前快照的字节尽量少（布局）。** 单份快照的 **59.8% 是同一条时间轴**（`hourly_time` 在 27 个模型间几乎完全相同），逐文件 gzip 完全吃不到这份跨快照冗余。`compact` 把**已结束的自然月**合并成一份 `{YYYY-MM}.json.gz`：
 
@@ -221,13 +217,13 @@ python -m pytest -m "not golden and not slow" -n auto
 | 冷层 | 已结束的自然月 | 一份 `{YYYY-MM}.json.gz`（**冻结，永不重写**） | 长期可复核的原始证据 |
 | 出仓 | 超过 13 个月 | 删除 | 结论已由冻结的月度报告与该月指标摘要固化 |
 
-**先固化、后删除**是这里的核心纪律，而且是机械执行的：出仓前会检查 `data/metrics/{period}/summary.json` 是否存在（由 `monthly` 在月初写下，含总榜与分时效榜），不存在就**拒绝删除**并报红。月度摘要随 `data` 分支快照长期保存——"体积变小"永远不能以"结论不可复核"为代价。
+**先固化、后删除**是这里的核心纪律，而且是机械执行的：出仓前会检查 `data/metrics/{period}/summary.json` 是否存在（由 `monthly` 在月初写下，含总榜与分时效榜），不存在就**拒绝删除**并报红。月度摘要随 `main` 单提交快照长期保存——"体积变小"永远不能以"结论不可复核"为代价。
 
 **第三层：让失控可见（看门狗）。** 前两层按月生效，而一次意外写入（源疯狂重试、分片爆炸、误提交大文件）能在一天内把仓库推高几个数量级。`footprint` 在每轮 CI 里报告冷热分层与 `.git` 体积，超过 900 MB 即让作业变红并自动开 Issue。CI 里 `compact --apply` 每轮都跑（幂等，无可冻结时零操作）。
 
 **归档不改变任何指标口径**，这不是口头承诺而是被钉死的不变量：回归测试与 CI 的 `verify` 步骤共同要求"压缩前后 **Merkle 根**与**总榜逐位**相同"（`tests/test_compact.py::test_bundle_preserves_snapshot_set_and_merkle_root`）。读取侧（`list_forecast_snapshots`）对两种布局一视同仁地展开成同一批快照。
 
-> **历史体积的人工回收**（需人工决策，不做自动化）。第零层落地后，日常运行不再把运行数据写入 git 历史，体积不会再随每天三轮增长；旧历史中的运行数据版本已在 2026-12 的迁移中剥离。若之后 `.git` 仍明显大于"当前快照 + 代码"的占用，说明历史里仍有需要清理的对象（例如远端 GC 延迟，或代码历史里误入过大文件），可人工用 `git filter-repo` 重写后 force-push；这会改写提交哈希，协作者需重新 clone。回收后 Merkle 清单仍然有效——`verify` 校验的是**当前工作区**的哈希聚合，与提交历史无关。
+> **历史体积的人工回收**（需人工决策，不做自动化）。第零层落地后，日常运行只保留单个数据快照提交、代码历史照常累积，体积不会再随每天三轮增长；旧的逐轮数据提交已在 2026-12 的迁移中剥离。若之后 `.git` 仍明显大于"当前快照 + 代码历史"的占用，说明历史里仍有需要清理的对象（例如远端 GC 延迟，或误入过大文件），可人工用 `git filter-repo` 重写后 force-push；这会改写提交哈希，协作者需重新 clone。回收后 Merkle 清单仍然有效——`verify` 校验的是**当前工作区**的哈希聚合，与提交历史无关。
 >
 > 判断"要不要做"：跑一次 `python -m weather_eval footprint`，若 `.git` 体积远大于 `data/` 分层占用之和，差值就是历史里的旧版本，值得回收。
 
@@ -235,14 +231,14 @@ python -m pytest -m "not golden and not slow" -n auto
 
 ## 4. 自动运行（GitHub Actions）
 
-1. 推送仓库，在 **Settings → Pages** 把部署源选为 **GitHub Actions**。运行数据不在 `main`：Action 每轮把 `data/` 与 `reports/` 作为单个无父提交 force-push 到 `data` 分支（`data` 分支由工作流自动维护；迁移前的首次快照可从本地按同款方式推送）。
-2. 工作流 `.github/workflows/eval.yml` 每天**北京时 06:00 / 13:00 / 20:00** 运行：从 `data` 分支恢复快照 → 抓观测和各源预报 → 覆盖更新主报告 → **体积治理（`compact --apply`）** → 校验哈希链 → 以单提交快照写回 `data` 分支 → 部署 Pages。`main` 分支不再被 Action 写入（无数据提交、无变基冲突）。写回快照与部署带 `if: always()`——即使某一步失败，当轮已落盘的快照也会保存（**预报快照错过起报就无法追补**），失败信号由作业状态保留；例外是**环境引导失败**（Python/依赖没装上）或 **`data` 分支恢复失败**：前者本轮什么都没抓到，后者绝不能在空工作区上继续并覆盖已有快照——所有收尾步骤分别以 `steps.install.outcome`、`steps.restore.outcome` 为闸直接终止。
-3. 工作流 `.github/workflows/ci.yml`：PR 上跑 ruff + 快层测试（改评分/口径路径时强制跑 golden 对拍，数据从 `data` 分支取回）；push 到 main 时另用 `data` 分支快照**重建报告并部署 Pages**，并把更新后的快照写回 `data` 分支（数据不动、只重求值，代码一变页面立即跟上）。
+1. 推送仓库，在 **Settings → Pages** 把部署源选为 **GitHub Actions**。`main` = 代码提交历史 + 末尾单个数据快照提交（含当前 `data/`、`reports/`）；Action 每轮只替换数据快照提交，代码提交历史照常保留。
+2. 工作流 `.github/workflows/eval.yml` 每天**北京时 06:00 / 13:00 / 20:00** 运行：检出 `main` → 抓观测和各源预报 → 覆盖更新主报告 → **体积治理（`compact --apply`）** → 校验哈希链 → `scripts/publish_snapshot.py` 替换数据快照提交（必要时先把维护者的代码提交重放到代码历史）并 `force-push` → 部署 Pages。写回快照与部署带 `if: always()`——即使某一步失败，当轮已落盘的快照也会保存（**预报快照错过起报就无法追补**），失败信号由作业状态保留；例外是**环境引导失败**（Python/依赖没装上）：此时本轮什么都没抓到，所有收尾步骤以 `steps.install.outcome` 为闸直接终止，绝不带着裸解释器跑出成串误导性报错。
+3. 工作流 `.github/workflows/ci.yml`：PR 上跑 ruff + 快层测试（改评分/口径路径时强制跑 golden 对拍，`main` 已含运行数据）；push 到 main 时另用已有数据**重建报告并部署 Pages**，并把更新后的数据快照提交写回 `main`（代码提交历史保留，数据不动、只重求值，代码一变页面立即跟上）。
 4. 每月 1 号额外把上一自然月冻结为月度归档（也可 `workflow_dispatch` 手动指定月份；已存在的归档不重复固化**数据**，但其 HTML **视图**会在每轮按最新代码重建），并固化该月结论摘要。
 5. 各商业源的凭据配置为同名 Secret（`CAIYUN_TOKEN` 等）；**未配置的源自动跳过**，已配置但抓取失败只标注该步骤、不阻断主流程。
 6. 观测抓取（`all` 步骤内的 `fetch-obs`）走多源编排：主源可用时不惊动备用源，降级时逐轮留痕——不需要任何额外 Secret。
 7. 每轮附带**仓库体量看门狗**（`footprint`）：`.git` 超过 900 MB 即让作业变红并自动开 Issue，把"某天起 clone 变慢"这种事后才被发现的静默劣化变成当场可见的信号。
-8. 每轮同时导出**评测结果数据** `reports/eval_all.json`（与 `index.html` 同一次 `build_report` 的结果层：51 张榜的全部指标列 + scorecard + 分站 + 衰减曲线 + 趋势 + 口径参数 meta，约 1.5 MB）：**外部程序消费的唯一数据入口**，随每轮 `data` 分支快照更新（raw 直链 `https://raw.githubusercontent.com/<owner>/<repo>/data/reports/eval_all.json`），Pages 稳定 URL 形如 `https://<owner>.github.io/<repo>/eval_all.json`。不进导出的是可从快照重算的原料（逐样本图表数据、逐桶明细表与参照窗口——指标列已全部在榜单行里）。顶层带 `schema`（`weather-eval/export@v2`）、`exported_at`（北京时）与 `months_available`（逐月冻结结论指向 `data/metrics/{m}/summary.json`），供外部程序做兼容判断与寻档。
+8. 每轮同时导出**评测结果数据** `reports/eval_all.json`（与 `index.html` 同一次 `build_report` 的结果层：51 张榜的全部指标列 + scorecard + 分站 + 衰减曲线 + 趋势 + 口径参数 meta，约 1.5 MB）：**外部程序消费的唯一数据入口**，随每轮 `main` 单提交快照更新（raw 直链 `https://raw.githubusercontent.com/<owner>/<repo>/main/reports/eval_all.json`），Pages 稳定 URL 形如 `https://<owner>.github.io/<repo>/eval_all.json`。不进导出的是可从快照重算的原料（逐样本图表数据、逐桶明细表与参照窗口——指标列已全部在榜单行里）。顶层带 `schema`（`weather-eval/export@v2`）、`exported_at`（北京时）与 `months_available`（逐月冻结结论指向 `data/metrics/{m}/summary.json`），供外部程序做兼容判断与寻档。
 
 ---
 
@@ -748,12 +744,12 @@ src/weather_eval/
   report/                 Jinja2 + ECharts 报告渲染（templates/report.html.j2）
   __main__.py             CLI
 scripts/                  一次性标定脚本（降水阈值扫描等，结论回写本文档）
-data/                     观测档案 / 预报起报快照（热层逐份 + 冷层月度 bundle；main 忽略，
-                          当前快照由 data 分支单提交承载）
+data/                     观测档案 / 预报起报快照（热层逐份 + 冷层月度 bundle；随 main
+                          单提交滚动快照保存，每轮 force-push 覆盖）
   metrics/{period}/       月度结论摘要（永久保留：原始快照出仓后它是唯一的复核来源）
   manifest/{period}/      Merkle 清单（哈希链证据）
 reports/                  index.html 主报告 / monthly/ 归档 / eval_all.json 评测结果数据
-                          （机器可读，随每轮 action 更新到 data 分支快照）/ vendor/ ECharts
+                          （机器可读，随每轮单提交快照更新）/ vendor/ ECharts
                           副本（源文件在 src/weather_eval/report/static/，渲染时自动同步）
 tests/                    pytest（含 cyeva 手算对拍、算法性质、bootstrap↔点估计不变量）
 ```
@@ -894,7 +890,7 @@ GET /app/Rest/liveDataService/station/{WMO站号}/latest?datetime=<YYYYMMDDHHMMS
 - **"起报时刻"不是同一回事**：五种锚点语义各有各的可复核性，起报锚点≈抓取时刻的源，其声明时效会系统性长于实际时效。这类源在榜上带 **⚠️ 口径存疑** 标记，且**不被单独摘出来排另一张榜**——我们选择"如实标注 + 让读者知情"，而不是替读者做取舍。若你不接受这类口径，请直接用行内的 `起报锚点` 信息自行过滤。
 - **本轮审查留下的、尚未解决的已知缺口**：
   - **观测源的单点依赖已解除，但没有真正的交叉验证**（2026-09 修正）。抓取侧现有两个源（eia-data 主源 + 中国气象数据网备用源）与自动降级，页面改版不再让评估停摆；但两者输出**逐点完全相等**，说明它们是同一批 CMA 观测的两个出口，因此**不构成独立验证**。"这条实况对不对"仍然只有一个信息源。要真正的交叉验证，需要接入一个**非 CMA** 的观测来源（例如 METAR 报、机场自观），这尚未做。
-  - **数据体积已分层治理，且运行数据不再进入 git 历史**（2026-12 修正）。`main` 只保留代码与代码历史；`data/` 与 `reports/` 由 `data` 分支的**单个无父提交**承载，每轮 Action 用 `git commit-tree` 重建并 force-push 覆盖，因此仓库体积只随当前快照大小变化、不随运行轮次累积；旧数据历史已用 `git filter-repo` 剥离。当前快照的增长仍由 `compact` 月度 bundle（实测 21× 压缩、文件数降两个数量级）+ 超过 13 个月冷层出仓封顶，`footprint` 看门狗每轮盯体积。未迁 git-lfs：单提交快照约 40 MB 量级，用 lfs 的复杂度不划算。
+  - **数据体积已分层治理，且运行数据不再累积 git 历史**（2026-12 修正）。`main` = 代码提交历史 + 末尾**单个数据快照提交**（含当前 `data/`、`reports/`）；每轮 Action 由 `scripts/publish_snapshot.py` 替换该数据提交（维护者推到数据提交之上的代码提交会被重放到代码历史，提交信息与作者保留），因此代码变更持续被 git 追踪，而仓库体积只随当前快照与代码历史变化、不随运行轮次累积；旧的逐轮数据提交已用 `git filter-repo` 剥离。当前快照的增长仍由 `compact` 月度 bundle（实测 21× 压缩、文件数降两个数量级）+ 超过 13 个月冷层出仓封顶，`footprint` 看门狗每轮盯体积。未迁 git-lfs：单数据快照约 40 MB 量级，用 lfs 的复杂度不划算。
   - **报告是单文件，但已瘦身**（约 325 KB，ECharts 已外置到 `vendor/`，内联数据经 `_slim_report` 裁剪到"页面真正画出来的字段"）。旧描述里的"约 1.5 MB、含内联 ECharts"是 `_slim_report` 落地**之前**的状态，已过时。拆成 `report.json` + 精简 HTML 会更快、也便于对 JSON 做快照回归，但尚未动。
   - **真值传输没有完整性保护**（2026-09 对抗式审查 P1-6，如实披露而非"已修"）。观测是本项目的**唯一真值来源**，而主源 eia-data.com 只提供明文 HTTP——已实测其 **443 端口未开放**，即站点本身不提供 HTTPS，无从切换；备用源 data.cma.cn 是 HTTPS。明文路径上的任何中间人（公共 Wi-Fi、被劫持 DNS、企业代理）都能改写"实况"，而哈希链只能证明"封存之后没被改"，证明不了"当初封进去的是真话"，且**下游没有任何环节能发现它**。当前缓解：该敞口在 `reports/health.html` 看板顶部永久标记（逐站列出传输方案）。真正的解法是接入**非 CMA** 的独立观测源做交叉验证（与上一条同源）。
   - **评分斜率的"标定"已解决、"敏感性"已补走廊**（2026-09 审查 P2-7 → 2026-10-05 标定 → 2026-10-18 走廊）。原缺口是"斜率从未对数据标定，同为 25% 名义权重 acc2 的实际摆幅约为 RMSE 的 5~6 倍"——现已改为按"子分桶内跨源 sd = 8 分"反解标定、冻结进 `eval.score_slopes`（方法与逐项 λ 见 docs/score_slopes.md（已随 docs/ 目录归档删除）），实测话语权偏差从 0.25~2.7 倍收敛到 0.77~1.34 倍。**λ 走廊敏感性已算出**（`scripts/audit_lambda_corridor.py`，24 点：统一 ×0.75/×1.5、单指标 ×0.5/×2、随机向量、与宏观权重联合扰动；留档 `.work/lambda_corridor.json`）：整榜 Spearman 最小 **0.948**、中位 0.9869、冠军在 24 点中轮换 3 次；2026-10-18 整包 λ 重标定的全量实测 ρ=0.9927，位于走廊分布内（优于统一 ×1.5 的 0.954）。**剩下的**：把走廊接入 `meta.diagnostics` 常态化渲染，而不是按需留档。

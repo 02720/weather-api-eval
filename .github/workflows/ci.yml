@@ -12,13 +12,14 @@ name: ci
 # 报告为什么要"数据不动、只重求值"：报告是"视图 = render(数据, 代码)"的纯函数，
 # 而 eval.yml 的触发器只有 schedule 与 workflow_dispatch——合并一个改评分口径的
 # PR 后，Pages 上的榜单最多滞后 7 小时才反映新口径。pages 作业补的就是那条
-# push 即重建的路径：从 data 分支取回运行数据快照重建报告并部署，不碰任何预报源。
+# push 即重建的路径：用 main 里的已有数据重建报告并部署，不碰任何预报源。
 #
-# 运行数据存在哪里：主分支只放代码；data/ 与 reports/ 由 data 分支的**单个无父
-# 提交**承载（每轮 force-push 覆盖，不累积提交历史）。本文件两条链路都从该分支
-# 取快照；pages 作业重建报告后也把更新后的快照写回 data 分支（单提交覆盖）。
+# 运行数据存在哪里：main = 代码提交历史 + 末尾**单个数据快照提交**（含 data/ 与
+# reports/）。每轮 eval / pages 作业由 scripts/publish_snapshot.py 替换该数据提交
+# （若维护者把代码提交推到了数据提交之上，先重放到代码历史再放新快照），
+# 因此代码变更持续被 git 追踪，而运行数据只占一个滚动提交、不累积历史。
 #
-# 为什么不会循环：写回 data 分支用的是 GITHUB_TOKEN，GitHub 不会因这种 push 再
+# 为什么不会循环：写回 main 用的是 GITHUB_TOKEN，GitHub 不会因这种 push 再
 # 触发 workflow——两条链路各自收敛，没有互踢。
 
 on:
@@ -27,7 +28,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# 最小权限基线：测试作业只需读；写权限（写回 data 分支快照 / 部署 Pages）只提升给
+# 最小权限基线：测试作业只需读；写权限（写回 main 数据快照提交 / 部署 Pages）只提升给
 # pages 作业（job 级 permissions 覆盖 workflow 级），PR 路径全程拿不到写凭据。
 permissions:
   contents: read
@@ -44,14 +45,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0      # PR 口径变更检测要 diff base；provenance.code_sha 要真实 SHA
-
-      - name: 恢复运行数据（data 分支单提交快照，供 golden 对拍）
-        # 快层测试不依赖 data/；golden 对拍需要。恢复失败不拦截快层测试，但 CI 里
-        # golden 缺数据会由 tests/test_baseline.py 响亮报错，绝不静默跳过安全网。
-        continue-on-error: true
-        run: |
-          git fetch origin data
-          git archive FETCH_HEAD data reports | tar -x
 
       - name: 安装 Python 3.12
         uses: actions/setup-python@v5
@@ -107,18 +100,18 @@ jobs:
           steps.scorediff.outputs.changed == 'true'
         run: python -m pytest -m "golden" -q
 
-  # ---- pages：push 到 main / 手动触发时，用 data 分支快照重建报告并部署 ----
+  # ---- pages：push 到 main / 手动触发时，用 main 已有数据重建报告并部署 ----
   # 与 test 作业相互独立（互不 needs）：测试红不拦截数据视图的重渲染——
   # 报告反映的是已封存数据，eval.yml 的部署同样不等测试。
   # 与 eval.yml 同组串行（concurrency 组是仓库级的，跨 workflow 生效）：
-  # 两条链路都会写 data 分支的单提交快照，若并行会互相覆盖。排队而非取消：
+  # 两条链路都会替换 main 末尾的数据快照提交，若并行会互相覆盖。排队而非取消：
   # push 触发的重建最多等一轮评测结束（最坏 2h），但绝不互相覆盖。
   pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     permissions:
-      contents: write     # 写回 data 分支单提交快照
+      contents: write     # 写回 main 数据快照提交
       pages: write
       id-token: write     # deploy-pages 的 OIDC
     # 仓库采用 src 布局，且未做 pip 打包；运行 python -m weather_eval 需把 src
@@ -133,16 +126,11 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: 检出
-        # 浅检出即可：provenance.code_sha 优先取 GITHUB_SHA，不依赖完整历史
-        # （provenance.py 的 CI 分支），与 eval.yml 的 eval 作业同款。
+        # 完整历史：发布步骤要把本次 push 的代码提交重放到数据快照提交之前，
+        # 保持代码提交历史 + 末尾单个数据快照提交。
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-
-      - name: 恢复运行数据（data 分支单提交快照）
-        # 失败即中止：绝不能用空数据重建一份空报告并覆盖 Pages。
-        id: restore
-        run: |
-          git fetch origin data
-          git archive FETCH_HEAD data reports | tar -x
+        with:
+          fetch-depth: 0
 
       - name: 配置 Python 3.12
         # 3.12 上限与下限都由 cyeva 0.2.3 决定（3.13 无法导入），见 install.sh 顶部
@@ -173,26 +161,12 @@ jobs:
           TZ: Asia/Shanghai
         run: python -m weather_eval report
 
-      - name: 发布运行数据快照到 data 分支（单提交，无历史）
+      - name: 发布数据快照提交到 main（代码历史保留，仅数据快照单提交滚动）
         # report 会连带刷新 data/manifest（哈希链清单）、data/metrics/blocks
         # （缓存随口径失效重建）与 data/health，这些都是结论口径的一部分；
-        # 与 eval.yml 同款以单个无父提交 force-push 到 data 分支，保持
-        # "取回快照即最新视图"，同时不在 git 历史里留下逐轮快照副本。
-        run: |
-          set -e
-          find data reports \( -name '*.lock' -o -name '*.tmp' \) -delete
-          export GIT_INDEX_FILE="$RUNNER_TEMP/data-snapshot.index"
-          rm -f "$GIT_INDEX_FILE"
-          git read-tree --empty
-          git add -f data reports
-          TREE=$(git write-tree)
-          COMMIT=$(GIT_AUTHOR_NAME=weather-eval-bot \
-                   GIT_AUTHOR_EMAIL=bot@weather-eval.local \
-                   GIT_COMMITTER_NAME=weather-eval-bot \
-                   GIT_COMMITTER_EMAIL=bot@weather-eval.local \
-                   git commit-tree "$TREE" -m "chore: 运行数据快照（单提交滚动，无历史）")
-          git push --force origin "$COMMIT:refs/heads/data"
-          echo "data 分支已更新：$COMMIT（$(git ls-tree -r --name-only "$COMMIT" | wc -l) 个文件）"
+        # 与 eval.yml 同款由 publish_snapshot.py 保持 main = 代码提交历史 +
+        # 末尾单个数据快照提交（本次 push 的代码提交会被重放到快照之前）。
+        run: python scripts/publish_snapshot.py
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3

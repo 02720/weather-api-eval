@@ -11,7 +11,7 @@ on:
         required: false
         default: ""
 
-# 需要把运行数据快照写回 data 分支、开告警 Issue 并部署 Pages
+# 需要把数据快照提交写回 main、开告警 Issue 并部署 Pages
 permissions:
   contents: write
   issues: write
@@ -35,16 +35,11 @@ jobs:
       PYTHONPATH: ${{ github.workspace }}/src
     steps:
       - name: 检出
+        # 完整历史：发布步骤要把维护者推到 main 的代码提交重放到数据快照提交之前
+        # （保留代码提交历史，同时保持历史里只有一个数据快照提交）。
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-
-      - name: 恢复运行数据（data 分支单提交快照）
-        # 主分支只放代码；data/ 与 reports/ 是 Action 每轮更新的运行产物，保存在
-        # data 分支的单个无父提交里（每轮 force-push 覆盖，git 历史不增长）。
-        # 恢复失败必须让作业失败：绝不能在空工作区上继续跑并用空快照覆盖已有数据。
-        id: restore
-        run: |
-          git fetch origin data
-          git archive FETCH_HEAD data reports | tar -x
+        with:
+          fetch-depth: 0
 
       - name: 配置 Python 3.12
         # cyeva 0.2.3 在 Python 3.12 上可用；但其元数据错误地把 pint 钉死为 ==0.24.3，
@@ -286,7 +281,6 @@ jobs:
         if: >-
           always() &&
           steps.install.outcome == 'success' &&
-          steps.restore.outcome == 'success' &&
           (github.event_name == 'workflow_dispatch' ||
            (github.event_name == 'schedule' && steps.bj.outputs.day == '01'))
         env:
@@ -307,10 +301,10 @@ jobs:
         #   ① 已结束的自然月 → 一份 {YYYY-MM}.json.gz（冻结，永不重写；实测 21× 压缩，
         #      文件数降两个数量级）
         #   ② 超过保留月数的冷层出仓——出仓前会检查该月结论摘要已固化，否则拒绝删除
-        # 幂等：无可冻结时零操作。必须在发布 data 分支快照之前跑，否则当轮冻结的收益要等下一轮才进快照。
+        # 幂等：无可冻结时零操作。必须在发布 main 单提交快照之前跑，否则当轮冻结的收益要等下一轮才进快照。
         # 归档不改变任何指标口径：回归测试与 CI 的 verify 步骤共同钉死
         # "压缩前后 Merkle 根与总榜逐位相同"。
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         continue-on-error: true
         env:
           TZ: Asia/Shanghai
@@ -318,7 +312,7 @@ jobs:
 
       - name: 源健康度检查（静默死亡告警）
         # P1-8：连续多轮抓不到数据的源会让这一步以非零退出；下一步据此自动开 Issue。
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         id: health
         continue-on-error: true
         env:
@@ -329,47 +323,31 @@ jobs:
         # §7.1：把"预报在实况之前封存且事后未被修改"从自我声明变成可机器核验的
         # 性质。重算全部快照的 Merkle 根并与报告 meta 里记录的值比对——任何对
         # 存档的事后改写都会让这一步变红。
-        # 必须在发布 data 分支快照**之前**：校验失败时违规数据不应先一步写入
+        # 必须在发布 main 单提交快照**之前**：校验失败时违规数据不应先一步写入
         # 共享快照（原顺序是先提交后校验，等于把审计结论钉在既成事实上）。
         # 快照不可追补的顾虑不受影响：正常轮次 verify 与发布同数据同源，只有存档
         # 真的被改写/代码算错哈希才会红——那时该拦的恰恰是这次写入。
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         env:
           TZ: Asia/Shanghai
         run: python -m weather_eval verify
 
-      - name: 发布运行数据快照到 data 分支（单提交，无历史）
+      - name: 发布数据快照提交到 main（代码历史保留，仅数据快照单提交滚动）
         # if: always()：`all` 步骤任一站失败会以非零退出，但此前已成功抓取的
         # 预报快照不可追补（观测可下轮回看补抓，预报快照错过即永久缺失），
         # 必须把当轮已落盘的 data/reports 写回；失败信号由作业状态本身保留。
-        # data 分支永远只有一个无父提交：用临时索引把 data/ 与 reports/ 打成树，
-        # commit-tree 生成根提交后 force-push 覆盖——数据留在仓库中，但不产生
-        # 逐轮累积的提交历史，仓库体积只随当前快照变化。
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
-        run: |
-          set -e
-          # 锁文件与临时文件是运行副产物，不进快照（锁随进程退出自动释放）
-          find data reports \( -name '*.lock' -o -name '*.tmp' \) -delete
-          export GIT_INDEX_FILE="$RUNNER_TEMP/data-snapshot.index"
-          rm -f "$GIT_INDEX_FILE"
-          git read-tree --empty
-          git add -f data reports
-          TREE=$(git write-tree)
-          COMMIT=$(GIT_AUTHOR_NAME=weather-eval-bot \
-                   GIT_AUTHOR_EMAIL=bot@weather-eval.local \
-                   GIT_COMMITTER_NAME=weather-eval-bot \
-                   GIT_COMMITTER_EMAIL=bot@weather-eval.local \
-                   git commit-tree "$TREE" -m "chore: 运行数据快照（单提交滚动，无历史）")
-          git push --force origin "$COMMIT:refs/heads/data"
-          echo "data 分支已更新：$COMMIT（$(git ls-tree -r --name-only "$COMMIT" | wc -l) 个文件）"
+        # 脚本保持 main = 代码提交历史 + 末尾单个数据快照提交：
+        #   · 常态只替换末尾数据提交，代码提交哈希与内容逐位不变；
+        #   · 若维护者把代码提交推到了数据提交之上，先重放到代码历史再放新快照。
+        if: always() && steps.install.outcome == 'success'
+        run: python scripts/publish_snapshot.py
 
       - name: 仓库体量看门狗（体积失控告警）
         # 体积治理按月生效，而一次意外写入（源疯狂重试、分片爆炸、误提交大文件）
         # 能在一天内把仓库推高几个数量级。本步把"某天起 clone 变慢"这种事后才被
         # 发现的静默劣化，变成一个当场变红的信号。
-        # 主分支已剥离运行数据旧版本，data 分支也只保留单个提交快照；.git 仍会随
-        # 当前快照内容与代码历史增长，看门狗继续兜底。
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        # main 只保留单个提交快照；.git 仍会随当前快照内容增长，看门狗继续兜底。
+        if: always() && steps.install.outcome == 'success'
         id: footprint
         continue-on-error: true
         env:
@@ -421,19 +399,19 @@ jobs:
             "自动巡检发现：有预报源超过 30 小时未成功抓取（详见 Pages 的 reports/health.html）。
 
           **为什么紧急**：预报快照错过即无法追补，样本期会留下永久空洞。请核对
-          data 分支的 \`data/forecasts/<station>/<model>/\` 最新文件、以及最近几次 Actions 运行日志中
+          仓库的 \`data/forecasts/<station>/<model>/\` 最新文件、以及最近几次 Actions 运行日志中
           该源的告警。
 
           本轮运行：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --assignee "${{ github.repository_owner }}" || echo "开 Issue 失败（权限或 gh 版本），不影响数据快照"
 
       - name: 上传 Pages 产物
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3
         with:
           path: reports
 
       - name: 部署 GitHub Pages
-        if: always() && steps.install.outcome == 'success' && steps.restore.outcome == 'success'
+        if: always() && steps.install.outcome == 'success'
         id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4

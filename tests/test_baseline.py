@@ -65,16 +65,16 @@ def _load(path: Path):
 
 
 def _require_data() -> None:
-    """运行数据不在主分支 git 里（在 data 分支单提交快照中）。
+    """运行数据随 main 的单提交滚动快照一起检出。
 
-    本地全新克隆未取回数据时跳过 golden 对拍；CI 里缺数据说明恢复步骤失败，
-    必须响亮报错而不是静默跳过（否则安全网被悄悄绕过）。
+    本地缺数据（例如检出被裁剪/手动清空）时跳过 golden 对拍；CI 里缺数据说明
+    仓库快照不完整，必须响亮报错而不是静默跳过（否则安全网被悄悄绕过）。
     """
     data = Path(__file__).resolve().parents[1] / "data"
     if (data / "forecasts").is_dir() and (data / "obs").is_dir():
         return
-    msg = ("缺少运行数据 data/（主分支只存代码，运行数据在 data 分支单提交快照；"
-           "本地执行 `git fetch origin data && git archive FETCH_HEAD data reports | tar -x` 取回）")
+    msg = ("缺少运行数据 data/（应随 main 末尾的数据快照提交一起检出；"
+           "本地可执行 `git fetch origin && git reset --hard origin/main` 同步）")
     if os.environ.get("CI"):
         pytest.fail(msg)
     pytest.skip(msg)

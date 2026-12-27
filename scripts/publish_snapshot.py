@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""把当前工作树发布为 main 分支末尾的单个数据快照提交，同时保留代码提交历史。
+
+不变式（第一性原理：代码需要逐提交追溯，运行数据只需要当前快照）：
+  main = 代码提交历史 + 末尾单个数据快照提交 D
+  - D 由 weather-eval-bot 创建，标题固定以 ``chore: 数据快照`` 开头；
+  - D 相对父提交的差异只包含 ``data/`` 与 ``reports/``（数据仍留在仓库中）。
+
+每轮 Action 调用本脚本：
+  1. 若 main 顶端就是 D（常态）：用当前工作树生成新的 D'（父提交 = D 的父提交）
+     并 force-push 覆盖 main —— 代码提交历史的哈希与内容逐位不变，只替换数据快照。
+  2. 若维护者把代码提交 C 推到了 D 之上（历史 ... P -> D -> C）：
+     先把 C 重放到 P 上得到 C'（保留提交信息与作者），再生成新的 D'，force-push
+     覆盖 main —— 代码变更持续留在 git 历史里，同时历史中始终只有一个数据快照提交。
+  3. 若重放冲突（极少见，例如代码提交改动了 data/reports）：
+     退回为把新 D' 追加在当前 tip 之上（不丢代码、不丢当轮快照），并打印警告。
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+BOT_NAME = "weather-eval-bot"
+BOT_EMAIL = "bot@weather-eval.local"
+DATA_SUBJECT = "chore: 数据快照（单提交滚动）"
+DATA_MESSAGE = DATA_SUBJECT + "\n\n由 GitHub Actions 自动更新；仅保留当前快照，不保留历史。"
+
+
+def _run(args: list[str], cwd: Path, env: dict[str, str] | None = None,
+         check: bool = True) -> subprocess.CompletedProcess:
+    full_env = os.environ.copy()
+    if env:
+        full_env.update(env)
+    return subprocess.run(args, cwd=str(cwd), env=full_env, check=check,
+                          text=True, capture_output=True)
+
+
+def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
+    return _run(["git", *args], cwd=repo, env=env).stdout.strip()
+
+
+def _is_data_commit(repo: Path, sha: str) -> bool:
+    out = _git(repo, "show", "-s", "--format=%an%x00%s", sha)
+    name, _, subject = out.partition("\x00")
+    return name == BOT_NAME and subject.startswith("chore: 数据快照")
+
+
+def _find_data_commit(repo: Path, head: str) -> str | None:
+    """在 HEAD 的最近历史里找最近的数据快照提交（找不到返回 None）。"""
+    out = _git(repo, "log", "-n", "200", "--format=%H%x00%an%x00%s", head)
+    for line in out.splitlines():
+        sha, _, rest = line.partition("\x00")
+        name, _, subject = rest.partition("\x00")
+        if name == BOT_NAME and subject.startswith("chore: 数据快照"):
+            return sha
+    return None
+
+
+def _parent(repo: Path, sha: str) -> str | None:
+    out = _run(["git", "rev-parse", "--verify", f"{sha}^"], cwd=repo, check=False).stdout.strip()
+    return out or None
+
+
+def _rebase_code_commits(repo: Path, data_commit: str, base: str) -> str | None:
+    """把 data_commit..HEAD 的代码提交重放到 base 之上，返回新 tip；冲突返回 None。"""
+    tmp = Path(tempfile.mkdtemp(prefix="weather-eval-rebase-"))
+    try:
+        _git(repo, "worktree", "add", "--detach", str(tmp), "HEAD")
+        ident = ["-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}"]
+        res = _run(["git", *ident, "rebase", "--onto", base, data_commit],
+                   cwd=tmp, check=False)
+        if res.returncode != 0:
+            _run(["git", "rebase", "--abort"], cwd=tmp, check=False)
+            return None
+        return _git(tmp, "rev-parse", "HEAD")
+    finally:
+        _run(["git", "worktree", "remove", "--force", str(tmp)], cwd=repo, check=False)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _clean_runtime_junk(repo: Path) -> None:
+    for top in ("data", "reports"):
+        root = repo / top
+        if not root.is_dir():
+            continue
+        for p in root.rglob("*"):
+            if p.is_file() and (p.name.endswith(".lock") or p.name.endswith(".tmp")):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+
+def publish(repo: Path) -> str:
+    head = _git(repo, "rev-parse", "HEAD")
+    data_commit = head if _is_data_commit(repo, head) else _find_data_commit(repo, head)
+
+    new_parent: str | None = head
+    rebased = False
+    if data_commit:
+        base = _parent(repo, data_commit)
+        if data_commit == head:
+            # 常态：tip 就是数据快照提交，直接替换它，代码历史逐位不动。
+            new_parent = base
+        elif base is not None:
+            rebased_tip = _rebase_code_commits(repo, data_commit, base)
+            if rebased_tip is not None:
+                new_parent = rebased_tip
+                rebased = True
+            else:
+                print(f"::warning::代码提交重放冲突，退回追加模式（保留代码与快照，"
+                      f"历史中暂时多一个旧数据提交 {data_commit[:8]}）", file=sys.stderr)
+                new_parent = head
+        else:
+            # 数据提交是根提交（没有代码历史可挂）：追加在当前 tip 之上
+            new_parent = head
+
+    _clean_runtime_junk(repo)
+    index_dir = Path(tempfile.mkdtemp(prefix="weather-eval-index-"))
+    index_file = index_dir / "index"
+    env = {"GIT_INDEX_FILE": str(index_file)}
+    try:
+        _git(repo, "read-tree", "--empty", env=env)
+        _git(repo, "add", "-A", env=env)
+        tree = _git(repo, "write-tree", env=env)
+    finally:
+        shutil.rmtree(index_dir, ignore_errors=True)
+
+    commit_env = {
+        "GIT_AUTHOR_NAME": BOT_NAME,
+        "GIT_AUTHOR_EMAIL": BOT_EMAIL,
+        "GIT_COMMITTER_NAME": BOT_NAME,
+        "GIT_COMMITTER_EMAIL": BOT_EMAIL,
+    }
+    args = ["commit-tree", tree, "-m", DATA_MESSAGE]
+    if new_parent:
+        args += ["-p", new_parent]
+    commit = _git(repo, *args, env=commit_env)
+    _git(repo, "push", "--force", "origin", f"{commit}:refs/heads/main")
+
+    files = _git(repo, "ls-tree", "-r", "--name-only", commit).splitlines()
+    n_files = len([f for f in files if f])
+    mode = "重放代码提交后替换" if rebased else "替换" if data_commit == head else "追加"
+    print(f"main 已更新为单数据快照提交：{commit}（{mode}，{n_files} 个文件，"
+          f"父提交 {new_parent[:8] if new_parent else '无'}）")
+    return commit
+
+
+def main() -> int:
+    repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    publish(repo)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

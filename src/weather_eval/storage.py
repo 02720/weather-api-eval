@@ -1,7 +1,7 @@
 """数据存档层。
 
-所有数据以 JSON 落盘到 <项目根>/data/ 下，当前快照由 data 分支的单个提交承载
-（main 分支忽略 data/，运行数据不进入 git 历史）：
+所有数据以 JSON 落盘到 <项目根>/data/ 下，随 main 末尾的单个数据快照提交保存
+（每轮 Action 只替换该数据提交，代码提交历史照常追踪，不累积数据历史）：
   data/obs/{station_id}/{YYYY-MM}.json           观测（按时间键去重合并）
   data/forecasts/{station_id}/{model}/{issue}.json  起报快照（幂等，当月的热层）
   data/forecasts/{station_id}/{model}/{YYYY-MM}.json.gz  已结束月份的月度 bundle（冷层）
