@@ -113,3 +113,40 @@ def test_code_commit_on_top_of_data_is_replayed_with_single_data_commit(tmp_path
     assert changed and all(p.startswith(("data/", "reports/")) for p in changed)
     # 历史中只有一个数据快照提交
     assert _subjects(repo).count("chore: 数据快照（单提交滚动）") == 1
+
+
+def test_remote_code_push_during_run_is_not_overwritten(tmp_path):
+    """eval 运行期间维护者向远端推了代码提交：发布不能把新代码覆盖回旧工作树。"""
+    remote, repo = _init(tmp_path)
+    code_sha = _git(repo, "rev-parse", "HEAD")
+    _write_data(repo, "d1")
+    _publish(repo)
+    _sync(repo)
+    first_data = _git(repo, "rev-parse", "origin/main")
+
+    # 另一个克隆在数据提交之上推代码提交 C
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", "-q", "-b", "main", str(remote), str(other))
+    _git(other, "config", "user.name", "other")
+    _git(other, "config", "user.email", "other@example.com")
+    (other / "src" / "app.py").write_text("v = 3\n", encoding="utf-8")
+    _git(other, "add", "-A")
+    _git(other, "commit", "-qm", "feat: 并发代码提交")
+    _git(other, "push", "-q", "origin", "HEAD:main")
+    remote_after_code = _git(other, "rev-parse", "HEAD")
+    assert remote_after_code != first_data
+
+    # 当前 runner 的工作树仍停留在旧数据提交上，只更新了数据
+    _write_data(repo, "d2")
+    _publish(repo)
+    _sync(repo)
+
+    assert _subjects(repo) == [
+        "chore: 数据快照（单提交滚动）",
+        "feat: 并发代码提交",
+        "feat: 初始代码",
+    ]
+    assert _git(repo, "rev-list", "--count", "origin/main") == "3"
+    assert _git(repo, "rev-parse", "origin/main~2") == code_sha
+    assert (repo / "src" / "app.py").read_text(encoding="utf-8") == "v = 3\n"
+    assert (repo / "data" / "forecasts" / "snap.json").read_text(encoding="utf-8") == "d2"
