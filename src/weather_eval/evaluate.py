@@ -5308,7 +5308,19 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 else:
                     r["rk"] = None
     else:
-        # v16：保留 _publish_bootstrap 的并列名次与档位；主榜行补 hourly/daily 交叉引用列
+        # v16：最终榜面顺序定稿后统一赋连续名次 1..N（任何同分情况都保证从上到下严格 1..N）
+        for _rows in leaderboards.values():
+            _seq = 0
+            for _r in _rows:
+                if _r.get("qualified") and _r.get("score") is not None:
+                    _seq += 1
+                    _r["rk"] = _seq
+                else:
+                    _r["rk"] = None
+                _r["tied"] = False
+            for _r in _rows:
+                _r["is_top"] = bool(_r.get("rk") == 1)
+        # 主榜行补 hourly/daily 交叉引用列
         h_by_m = {r["model"]: r.get("score") for r in leaderboards.get("hourly") or []}
         d_by_m = {r["model"]: r.get("score") for r in leaderboards.get("daily") or []}
         for r in leaderboards.get("all") or []:
@@ -9572,6 +9584,10 @@ def _resolution_boards_blocks(
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
                      + (" v9/v13 的不可分辨集用配对差分检验判定，不用边缘 CI 重叠。")),
         }
+    if is_v16_family() and champion_view is not None:
+        # v16 榜面为连续名次 1..N，横幅直接报第 1 名领先者，不报“第一梯队 N 家不可分辨”
+        champion_view = dict(champion_view, downgraded=False,
+                             tier_models=[champion_view["model"]])
     boards_out = rows_by_board
     point_out = (
         {name: v16_out["point_scores"].get(name, v16_out["point_scores"]["all"])

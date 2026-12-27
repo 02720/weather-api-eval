@@ -351,6 +351,33 @@ def _dimension_share(qt: np.ndarray, qp: np.ndarray, elig: np.ndarray) -> dict[s
     }
 
 
+def _assign_unique_ranks(rows: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """把上榜名次设为严格连续整数 1..N，并同步返回按榜面顺序排列的行字典。
+
+    名次与行顺序都严格按 ``(是否合格, 已发布 score 降序)`` 排（与 evaluate._rank_rows
+    稳定排序后的结果完全一致），因此页面上从上到下读到的名次号严格是 1, 2, 3, …，
+    即使在两家小数分完全相同时也不会出现行序与名次号错位。
+    """
+    ordered_items = sorted(
+        rows.items(),
+        key=lambda kv: (0 if (kv[1].get("qualified") and kv[1].get("score") is not None) else 1,
+                        -(float(kv[1]["score"]) if kv[1].get("score") is not None else 0.0)),
+    )
+    out: dict[str, dict[str, Any]] = {}
+    rk_val = 0
+    for m, r in ordered_items:
+        if r.get("qualified") and r.get("score") is not None:
+            rk_val += 1
+            r["rk"] = rk_val
+        else:
+            r["rk"] = None
+        r["tied"] = False
+        r["sig_vs_top"] = None  # 页面上不显示一排 † 标记
+        out[m] = r
+    _assign_top_flag(out)
+    return out
+
+
 def _assign_top_flag(rows: Mapping[str, dict[str, Any]]) -> None:
     best_m: str | None = None
     best_s: float | None = None
@@ -830,16 +857,14 @@ def score_panel(
     boards: dict[str, dict[str, dict[str, Any]]] = {}
     for name in MAIN_NAMES:
         rows = {m: _make_row(mi, name) for mi, m in enumerate(model_list)}
-        _assign_top_flag(rows)
-        boards[name] = rows
+        boards[name] = _assign_unique_ranks(rows)
 
     lead_boards: dict[str, dict[str, dict[str, Any]]] = {}
     for bname in board_names:
         if bname in MAIN_NAMES:
             continue
         rows = {m: _make_row(mi, bname) for mi, m in enumerate(model_list)}
-        _assign_top_flag(rows)
-        lead_boards[bname] = rows
+        lead_boards[bname] = _assign_unique_ranks(rows)
 
     # trend 直接读 lead_boards 行的已发布字段 ⇒ 与分时效榜逐位一致
     trend: dict[str, Any] = {}
