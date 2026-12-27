@@ -17,7 +17,12 @@ from weather_eval.timeutil import iso, now_beijing
 
 MIN_CFG = {"temp_accuracy_limits": [1, 2], "rain_threshold_mm": 0.1,
            "hourly_lead_days": 16, "daily_max_offset_days": 16, "min_sample": 5,
-           # 窗口语义用例不考察分块入围门槛；夹具只有几天样本
+           # 窗口语义用例不考察分块入围/证据厚度门槛；夹具只有几天、单站、几轮起报样本
+           # （v16 生产默认 min_pool_samples=20 / min_wet_samples=10 保持不变，仅本合成夹具放宽）
+           "score_v16_min_pool_samples": 4, "score_v16_min_wet_samples": 2,
+           "score_v16_min_thr_events": 3, "score_v16_min_coverage_rank": 0.3,
+           "score_v16_min_lead_blocks": 1, "score_v16_min_rank_blocks": 1,
+           "score_v16_min_rank_block_frac": 0.2,
            "board_min_qualified_days": 1, "board_block_min_days": 1,
            "board_block_min_rain_events": 1, "board_block_min_rain_days": 1,
            "board_block_min_cells": 1}

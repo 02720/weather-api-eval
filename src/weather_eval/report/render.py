@@ -45,6 +45,7 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         TEMP_SKILL_PARTS,
                         apply_score_scheme, daily_temp_score,
                         display_dim_score, is_v9_family, is_v13_family,
+                        is_v16_family,
                         score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
@@ -269,6 +270,10 @@ def _verify_daily_temp_halves(lb: dict, lbtemp: dict,
         # 无法从发布字段逐位复算。“子分→维度”的一致性由 evaluate 的性质测试
         # 锁定；这里只保留 slope-v2 家族（分半指标即全部输入）的发布契约检查。
         return
+    if is_v16_family(scheme):
+        # skill-v16 的温度分来自跨块汇总的原始效用统计量（非单格 8 指标经 daily_temp_score），
+        # 其合成一致性由 tests/test_skill_v16.py 与 score_v16 内部恒等式锁定。
+        return
     for day, hal_rows in (lbtemp or {}).items():
         lb_rows = ((lb or {}).get("daily") or {}).get(day) or []
         if len(hal_rows) != len(lb_rows):
@@ -473,19 +478,32 @@ def _slim_report(report_data: dict) -> dict:
             continue
         if not any(r.get("score") is not None for r in rows):
             continue
-        lb.setdefault(track, {})[day_n] = [
-            [rank_idx[r["model"]], _r(r.get("score")), _r(r.get("temp_score")),
-             _r(r.get("precip_score")), _r(r.get("acc2"), 1),
-             None if r.get("ts") is None else round(r["ts"], 2),
-             _r(r.get("acc1"), 1), _r(r.get("rmse"), 2), _r(r.get("mae"), 2),
-             _r(r.get("mbe"), 2), _r(r.get("r"), 2), _r(r.get("slope"), 2),
-             _r(r.get("mbe_bdisp"), 2), _r(r.get("accr"), 1), _r(r.get("ets"), 2),
-             _r(r.get("pod"), 1), _r(r.get("far"), 1), _r(r.get("bias"), 2),
-             _r(r.get("amt_mae"), 2), _r(r.get("amt_bias"), 2),
-             _r(r.get("grade_ets"), 2), _r(r.get("r_anom"), 2),
-             _r(r.get("amt_skill"), 2), _r(r.get("ord_skill"), 2)]
-            for r in rows if r["model"] in rank_idx
-        ]
+        out_rows: list[list] = []
+        for r in rows:
+            if r["model"] not in rank_idx:
+                continue
+            ci_v = r.get("ci90") or []
+            ci_lo = _r(ci_v[0], 2) if len(ci_v) > 0 else None
+            ci_hi = _r(ci_v[1], 2) if len(ci_v) > 1 else None
+            rk_v = r.get("rk")
+            rk_num = int(rk_v) if isinstance(rk_v, (int, float)) else None
+            # 0..23 下标严格保持旧契约；24..29 尾部追加（雨时容差、CI 上下界、是否合格、名次、原因短标），
+            # 供前端分时效榜渲染 CI 与未达标标记，同时补齐 LB_METRIC_COLS 漏掉的 timing_gain 列对齐。
+            out_rows.append([
+                rank_idx[r["model"]], _r(r.get("score")), _r(r.get("temp_score")),
+                _r(r.get("precip_score")), _r(r.get("acc2"), 1),
+                None if r.get("ts") is None else round(r["ts"], 2),
+                _r(r.get("acc1"), 1), _r(r.get("rmse"), 2), _r(r.get("mae"), 2),
+                _r(r.get("mbe"), 2), _r(r.get("r"), 2), _r(r.get("slope"), 2),
+                _r(r.get("mbe_bdisp"), 2), _r(r.get("accr"), 1), _r(r.get("ets"), 2),
+                _r(r.get("pod"), 1), _r(r.get("far"), 1), _r(r.get("bias"), 2),
+                _r(r.get("amt_mae"), 2), _r(r.get("amt_bias"), 2),
+                _r(r.get("grade_ets"), 2), _r(r.get("r_anom"), 2),
+                _r(r.get("amt_skill"), 2), _r(r.get("ord_skill"), 2),
+                _r(r.get("precip_timing_gain"), 1), ci_lo, ci_hi,
+                (1 if r.get("qualified") else 0), rk_num, r.get("evidence_short"),
+            ])
+        lb.setdefault(track, {})[day_n] = out_rows
 
     # 日温度**分半**指标块（P2）：`{day: [{"mx": [8 值], "mn": [8 值]}, …]}`。
     # mx/mn 数组按 _DAILY_TEMP_RECON_KEYS 顺序（acc2, acc1, rmse, mae, mbe, r,
@@ -966,7 +984,8 @@ def render_report_html(report_data: dict, title: str | None = None,
     # 于是"评分构成"表与生产权重逐项不符（single-source-of-truth 破功）。
     _skill_scheme = _scheme in SKILL_SCHEMES
     _v9_family = is_v9_family(_scheme)
-    _v13_family = is_v13_family(_scheme)
+    _v16_family = is_v16_family(_scheme)
+    _v13_family = is_v13_family(_scheme) or _v16_family
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
                      else PRECIP_SCORE_PARTS)
@@ -974,6 +993,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         report=report_data,
         v9_family=_v9_family,
         v13_family=_v13_family,
+        v16_family=_v16_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,

@@ -7,14 +7,13 @@
 4. 抗博弈：全天报雨不得分（低于报干），多报不奖；
 5. 固定考卷/池无关：增删非设计源不改变幸存者分数；覆盖<60% 只列不排名；
 6. 一榜一分：输出只有一个排序键 score，无 service_score/q_lb/收缩分；
-7. 配置：默认阈值 0.1mm（不再有 1mm 硬门），默认口径 skill-v15。
+7. 配置：阈值保持 0.1mm（不再有 1mm 硬门）；v15 作为历史回放口径完整保留（当前生产默认见 test_skill_v16）。
 """
 from __future__ import annotations
 
 import copy
 from datetime import datetime, timedelta
 
-import numpy as np
 import pytest
 
 from weather_eval import evaluate as ev
@@ -22,6 +21,8 @@ from weather_eval.config import DEFAULT_EVAL, load_config
 from weather_eval.pairtable import PairTable
 from weather_eval.precip_v15 import (DAILY_THRESHOLDS, HOURLY_THRESHOLDS,
                                      block_precip_v15_stats, thr_key)
+from weather_eval.score_v15 import (SCHEME_VERSION, V15Config, _map_ss,
+                                    _temp_skill, score_panel)
 
 DAILY_KEYS = tuple(thr_key(t) for t in DAILY_THRESHOLDS)
 
@@ -31,8 +32,7 @@ def _daily_p(p: dict) -> dict:
     vals = list((p.get("v15") or {}).get("occ", {}).values())
     occ = {k: vals[i] for i, k in enumerate(DAILY_KEYS) if i < len(vals)}
     return {**p, "v15": {**(p.get("v15") or {}), "occ": occ}}
-from weather_eval.score_v15 import (SCHEME_VERSION, V15Config, _map_ss,
-                                    _temp_skill, score_panel)
+
 
 THR_H = tuple(thr_key(t) for t in HOURLY_THRESHOLDS)
 TEMP_COMPS = ("t_hourly", "t_max", "t_min")
@@ -190,16 +190,17 @@ def test_sub_1mm_precipitation_is_scored():
     assert cell["amt"][2] == 2  # 湿域 n_wet 也按 ≥0.1 计数
 
 
-def test_config_default_threshold_is_01_and_scheme_v15():
-    assert DEFAULT_EVAL["score_scheme"] == "skill-v15"
+def test_config_threshold_is_01_and_v15_kept_for_replay():
+    assert DEFAULT_EVAL["score_scheme"] == "skill-v16"
     assert DEFAULT_EVAL["rain_hourly_threshold_mm"] == 0.1
     assert DEFAULT_EVAL["rain_daily_threshold_mm"] == 0.1
     cfg = load_config(None)
-    assert cfg.eval["score_scheme"] == "skill-v15"
+    assert cfg.eval["score_scheme"] == "skill-v16"
     assert cfg.eval["rain_hourly_threshold_mm"] == 0.1
     assert cfg.eval["rain_daily_threshold_mm"] == 0.1
     assert ev.is_v15_family("skill-v15")
-    assert "skill-v15" in ev.KNOWN_SCHEMES
+    assert not ev.is_v15_family("skill-v16")
+    assert "skill-v15" in ev.KNOWN_SCHEMES and "skill-v16" in ev.KNOWN_SCHEMES
 
 
 # ---------------------------------------------------------------- 3. 时间连续性
