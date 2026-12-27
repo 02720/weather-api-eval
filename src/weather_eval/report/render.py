@@ -832,7 +832,7 @@ def _js_json(obj) -> str:
 
 def _atomic_write_text(path: Path, text: str) -> None:
     """临时文件 + 原子 rename 落盘，避免中途失败留下半截 HTML
-    （半文件会被 git-auto-commit 收走并部署到 Pages）。"""
+    （半文件会被 data 分支快照收走并部署到 Pages）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     try:
