@@ -115,9 +115,54 @@ stations:
     zmtq_city_id: "01011016"   # 最美天气行政区码（万宁市；geo 接口按站坐标解析，2026-10-25 实测）
 
 eval:
-  # 默认 skill-v16（统一无参照内核：零气候/免费基线、无硬截断、一套公式贯穿全部 51 张榜与走势）；
-  # skill-v15 / skill-v14 / skill-v13 / skill-v9 保留供历史回放。
-  score_scheme: skill-v16
+  # 默认 skill-v17（物理时效带 + 反重复计票 + 守恒多尺度降水 + 锚定组逐锚换算）；
+  # skill-v16 / skill-v15 / skill-v14 / skill-v13 / skill-v9 保留供历史回放。
+  score_scheme: skill-v17
+  # —— skill-v17：物理 24h 时效带 + 锚定组逐锚换算 + 守恒多尺度降水 ——
+  score_v17_lead_reference: issue
+  score_v17_main_leads: 16
+  score_v17_full_leads: 16
+  score_v17_lead_half_life_days: 2.0
+  score_v17_extrap_unranked_threshold: 0.30
+  score_v17_extrap_beta_forward_clip: [0.0, 1.0]
+  score_v17_extrap_beta_backward_clip: [0.0, 1.3]
+  score_v17_alpha_temp: 0.50
+  score_v17_daily_track_weight: 1.00
+  score_v17_temp_tau: 4.0
+  score_v17_temp_rmse_weight: 0.0
+  score_v17_beta_occ: 0.50
+  score_v17_hourly_1h_weight: 0.35
+  score_v17_hss_bias_power: 0.0
+  score_v17_precip_log_noise_floor: 0.0
+  score_v17_thr_1h: [0.1, 0.5, 1.0, 2.5, 8.0, 16.0]
+  score_v17_imp_1h: [0.6, 0.8, 1.0, 1.2, 1.5, 1.8]
+  score_v17_thr_3h: [0.3, 1.5, 3.0, 7.5, 20.0, 40.0]
+  score_v17_imp_3h: [0.6, 0.8, 1.0, 1.2, 1.5, 1.8]
+  score_v17_thr_24h: [0.1, 1.0, 10.0, 25.0, 50.0, 100.0]
+  score_v17_imp_24h: [0.6, 0.9, 1.2, 1.5, 1.8, 2.2]
+  score_v17_evidence_ref_events: 150.0
+  score_v17_evidence_half_events: 30.0
+  score_v17_min_thr_events: 10.0
+  score_v17_min_anchors: 3
+  score_v17_min_pair_samples_hourly: 120
+  score_v17_min_pair_samples_daily: 20
+  score_v17_min_pair_wet_hourly: 15
+  score_v17_min_pair_wet_daily: 4
+  score_v17_anchor_models:
+    - ecmwf_ifs
+    - ecmwf_aifs025_single
+    - ncep_gfs_global
+    - fuxi_c88
+    - caiyun_v2_6
+    - qweather_v1
+    - tj_t1
+    - accuweather_v1
+  score_v17_bootstrap_runs: 1000
+  score_v17_bootstrap_seed: 20261227
+  score_v17_ci_level: 0.90
+  score_v17_min_valid_boot_frac: 0.80
+  score_v17_low_blocks_threshold: 5
+  score_v17_champion_pct_min: 0.60
   # —— skill-v16：温度效用 + 多阈值邻域 MCC + 湿域 CCC 单一综合分 ——
   score_v16_beta_occ: 0.70
   score_v16_main_leads: 16

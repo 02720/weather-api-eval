@@ -123,6 +123,15 @@ class PairTable:
             self.h_time = np.array(c_vis, dtype="U19")
         else:
             self.h_time = np.array(minutes, dtype=np.int32)
+        # skill-v17 可选列：t_base（分钟序号，缺省 = issue 时刻）与日记录封存标记。
+        # 旧存档/合成测试没有这些键时，t_base 回退为 issue 时刻（与 v17 口径一致），
+        # 日封存标记缺省为 True（无从判定时按已封存处理，与 collect 同一哲学）。
+        tbase_vals = [r.get("t_base_iso") for r in hourly] if hourly else []
+        if any(x is not None for x in tbase_vals):
+            tb_min = [minute_index(x) if isinstance(x, str) else None for x in tbase_vals]
+        else:
+            tb_min = [None] * len(hourly)
+        self.h_tbase_raw = np.array([-1 if x is None else int(x) for x in tb_min], dtype=np.int64)
         self.h_temp_o = np.array([np.nan if x is None else x for x in c_to],
                                  dtype=np.float64)
         self.h_temp_f = np.array([np.nan if x is None else x for x in c_tf],
@@ -154,6 +163,11 @@ class PairTable:
         # 入样判定**向量化**且不依赖 NaN 语义：两侧都必须是**有限**值。
         # 未写过的格子是 NaN，写了 NaN/inf 的也算缺测——于是 NaN 在这里只有一个
         # 含义（"没有值"），永远不会被下游当成 0.0 参与比较（I4）。
+        if self.h_time.dtype.kind == "i":
+            issue_min = self.h_time.astype(np.int64) - self.h_lead.astype(np.int64) * 60
+            self.h_tbase = np.where(self.h_tbase_raw >= 0, self.h_tbase_raw, issue_min)
+        else:
+            self.h_tbase = self.h_tbase_raw
         self.h_temp_ok = np.isfinite(self.h_temp_o) & np.isfinite(self.h_temp_f)
         self.h_rain_ok = np.isfinite(self.h_rain_o) & np.isfinite(self.h_rain_f)
         # 站维统一编码（供充分统计量表使用）：与 stats 的 station_idx 同一套
@@ -241,6 +255,21 @@ class PairTable:
         else:
             self.d_day_abs = None
             self.d_issue_day = None
+        # skill-v17：日记录 t_base 与“整日封存”标记（D 00:00 >= fetched_at_bj）。
+        dtbase_vals = [r.get("t_base_iso") for r in daily] if daily else []
+        if any(x is not None for x in dtbase_vals):
+            dtb_min = [minute_index(x) if isinstance(x, str) else None for x in dtbase_vals]
+        else:
+            dtb_min = [None] * len(daily)
+        d_tb_raw = np.array([-1 if x is None else int(x) for x in dtb_min], dtype=np.int64)
+        if self.d_day_abs is not None:
+            d_issue_mid = (self.d_day_abs.astype(np.int64)
+                           - self.d_offset.astype(np.int64)) * 1440
+            self.d_tbase = np.where(d_tb_raw >= 0, d_tb_raw, d_issue_mid)
+        else:
+            self.d_tbase = d_tb_raw
+        sealed_vals = [r.get("daily_sealed", True) for r in daily] if daily else []
+        self.d_sealed = np.array([bool(x) for x in sealed_vals], dtype=bool)
         key = self.d_model.astype(np.int64) * 1000 + self.d_offset
         self._d_order = np.argsort(key, kind="stable")
         self._d_key_sorted = key[self._d_order]

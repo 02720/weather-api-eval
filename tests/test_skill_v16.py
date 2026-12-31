@@ -238,9 +238,9 @@ def _cfg(**kw) -> V16Config:
 
 
 def test_default_scheme_is_v16_and_v15_replayable():
-    assert DEFAULT_EVAL["score_scheme"] == "skill-v16"
+    assert DEFAULT_EVAL["score_scheme"] == "skill-v17"
     cfg = load_config(None)
-    assert cfg.eval["score_scheme"] == "skill-v16"
+    assert cfg.eval["score_scheme"] == "skill-v17"
     assert cfg.eval["rain_hourly_threshold_mm"] == 0.1
     assert "skill-v15" in ev.KNOWN_SCHEMES and "skill-v16" in ev.KNOWN_SCHEMES
     assert ev.is_v16_family("skill-v16") and not ev.is_v15_family("skill-v16")

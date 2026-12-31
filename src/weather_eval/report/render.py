@@ -46,7 +46,7 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         TEMP_SKILL_PARTS,
                         apply_score_scheme, daily_temp_score,
                         display_dim_score, is_v9_family, is_v13_family,
-                        is_v16_family,
+                        is_v16_family, is_v17_family, is_unified_family,
                         score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
@@ -271,9 +271,9 @@ def _verify_daily_temp_halves(lb: dict, lbtemp: dict,
         # 无法从发布字段逐位复算。“子分→维度”的一致性由 evaluate 的性质测试
         # 锁定；这里只保留 slope-v2 家族（分半指标即全部输入）的发布契约检查。
         return
-    if is_v16_family(scheme):
-        # skill-v16 的温度分来自跨块汇总的原始效用统计量（非单格 8 指标经 daily_temp_score），
-        # 其合成一致性由 tests/test_skill_v16.py 与 score_v16 内部恒等式锁定。
+    if is_unified_family(scheme):
+        # skill-v16/v17 的温度分来自跨块汇总的原始统计量（非单格 8 指标经 daily_temp_score），
+        # 其合成一致性由 tests/test_skill_v16.py / test_skill_v17.py 与内核恒等式锁定。
         return
     for day, hal_rows in (lbtemp or {}).items():
         lb_rows = ((lb or {}).get("daily") or {}).get(day) or []
@@ -1004,7 +1004,8 @@ def render_report_html(report_data: dict, title: str | None = None,
     # 于是"评分构成"表与生产权重逐项不符（single-source-of-truth 破功）。
     _skill_scheme = _scheme in SKILL_SCHEMES
     _v9_family = is_v9_family(_scheme)
-    _v16_family = is_v16_family(_scheme)
+    _v17_family = is_v17_family(_scheme)
+    _v16_family = is_unified_family(_scheme)
     _v13_family = is_v13_family(_scheme) or _v16_family
     _temp_parts = TEMP_SKILL_PARTS if _skill_scheme else TEMP_SCORE_PARTS
     _precip_parts = (PRECIP_SKILL_PARTS if _skill_scheme
@@ -1014,6 +1015,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         v9_family=_v9_family,
         v13_family=_v13_family,
         v16_family=_v16_family,
+        v17_family=_v17_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,

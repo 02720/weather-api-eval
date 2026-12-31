@@ -2063,3 +2063,68 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
   v15↔v16 **不需要重算块缓存**）。`display_*` 只在 `is_v16_family()` 时恒等，对 v15 保持原有展示逻辑不变。
 * 数据契约：导出 schema 仍为 `weather-eval/export@v2`，`leaderboards` 键集合与行模型集合不变，前端接口不变。
 * **实测回放核验（2026-12-27）**：当前代码以 `score_scheme="skill-v15"` 在 `HEAD` 窗口（`2026-08-01 00:00` ~ `2026-12-27 09:00`）重建，命中与 v16 共享的块缓存（21 块命中、1 个未闭合块重算，12.9s），主榜 `all`/`hourly`/`daily` 与 `hourly:10d` 的 `score`/`temp_score`/`precip_score` 与 `HEAD` 已提交生产 `eval_all.json` **34/34 全部逐位相等**。另有回归测试 `test_block_cache_shared_between_v15_and_v16_both_directions` 双向锁定缓存双写契约。
+
+---
+
+## 22. skill-v17：物理时效带、反重复计票、守恒多尺度降水与锚定组逐锚换算
+
+> **当前生产口径：`score_scheme=skill-v17`**（2026-12）。`skill-v16/v15/v14/v13/v9` 全部保留供历史回放；
+> 不新增榜单（仍为 3 主榜 + 48 分时效榜 + `score_trend`），不引入气候基准、免费基线或虚拟基线行。
+
+### 22.1 数据契约与反重复计票
+
+* 统一信息基准时刻 `t_base`：`request_floor/data_updated/mixed` 取 `min(issue_dt, floor_hour(fetched_at_bj))`，其余取 `issue_dt`；缺 `fetched_at_bj` 历史快照回退 `issue_dt` 并在 `meta.missing_fetched_at_count` 计数。
+* 物理 24h 时效带：小时 `lead_h=(valid_dt−t_base)`、日 `lead_h_mid=(D 12:00−t_base)`，仅 `1..384h` 入样，`band=floor((lead_h−1)/24)+1 ∈ 1..16`；日记录另要求 `D 00:00 ≥ fetched_at_bj`。
+* 反重复权重：在每个时间尺度各自的有效掩膜内按 `(model, station, valid_key, band)` 计数 `C`，每条配对行权重 `1/C`，同一有效考题上无论 API 抓 1 轮还是 4 轮总权精确 `1.0`。所有充分统计量 `float64` 加权累加。
+
+### 22.2 温度与降水内核
+
+* 温度：`MAE = Σw|F−O| / Σw`（日轨 `T_max`/`T_min` 合并），`X_T = 100·exp(−MAE/4.0)`。非线性仅作用于汇总均值之后，严格一致于条件中位数，无 ±2°C 断崖。
+* 降水：三个守恒时间尺度——小时 `1h`、中心对称 `3h` 守恒窗（同一轮内连续 3 整点且两侧无缺测，不跨轮/站/不填 0）、日 `24h`；阈值与影响权重见配置 `score_v17_thr_*` / `score_v17_imp_*`。
+  * 晴雨：纯 `HSS`（无硬折点），阈值证据权 `ω ∝ impact·min(1,E/150)·E/(E+30)·1[E≥10]`，只读观测、与参评池无关；`Q_occ = 50 + 50·Σω·HSS`。
+  * 雨量：全样本（干期+湿期，绝不限定 `O≥0.1mm`）`ln(1+R)` 的林氏 `CCC`；`Q_amt = 50 + 50·CCC`；恒报晴/恒报雨/恒报固定雨量/随机均落 50；干期虚报暴雨重罚。
+  * 单尺度 `X_P = 0.5·Q_occ + 0.5·Q_amt`；小时轨 `X_P = 0.35·X_P(1h) + 0.65·X_P(3h)`；日轨 `X_P = X_P(24h)`。
+  * `show_timing=True` 仅用于 34 张小时/综合榜：`precip_strict_skill = X_P(1h)`、`precip_multi_skill = X_P(hourly)`、`precip_timing_gain = multi − strict`；17 张日榜为 `None`。
+
+### 22.3 锚定组逐锚成对换算与主榜外推
+
+* 固定锚定组（非基线、照常参赛排名）：`ecmwf_ifs`、`ecmwf_aifs025_single`、`ncep_gfs_global`、`fuxi_c88`、`caiyun_v2_6`、`qweather_v1`、`tj_t1`、`accuweather_v1`。
+* 对每个 `(track, band, dim)`：`X̂_m = mean_{a∈A_m}[X_a^all + (X_m(C_{m,a}) − X_a(C_{m,a}))]`，交集按 `(station, valid_key, band)` 取两源共同覆盖集合，各自累加自身 `1/C` 权重；可用锚 `<3` 记 `None`。增删任意非锚定源逐位不影响其他源。
+* 主榜（1~16 天、半衰期 2.0 天）：缺失时效仅用**锚定组**估计并冻结的斜率 `β(ℓ'→ℓ)` 外推（向前裁剪 `[0,1]`、向后 `[0,1.3]`）；48 张分时效榜严禁外推。外推占比 `>0.30` 的源照常展示分数但 `rk/tier=None`、不进冠军竞争。
+* 合成：`Q = α·T + (1−α)·P`（α=0.5）；`Q_all ≡ 0.5·Q_h + 0.5·Q_d`（小时:日=1:1，精确恒等）；`score_trend` 直接读取分时效榜同一字段。
+
+### 22.4 统计发布与参数对拍
+
+* 全部 51 张榜共享同一组 7 天块配对 bootstrap（1000 次、seed=20261227），90% CI、`champion_pct`、Holm 校正 `sig_vs_top/†`；档位为非传递规则（相对本档首位配对差 90% CI 下界 ≤0 则同档），**禁止任何代码/前端覆写 `rk/tier/sig_vs_top`**。
+* `V17Config` ↔ `DEFAULT_EVAL` ↔ `config/stations.yaml` ↔ 本节参数由 `tests/test_scoring_contract.py` 自动对拍。
+
+<!-- V17_PARAMS_TABLE_START -->
+| 配置键 | `V17Config` 字段 | 默认值 | 性质 | 含义 |
+|---|---|---|---|---|
+| `score_v17_main_leads` | `main_leads` | 16 | 价值 | 主榜窗口最长物理时效带（天） |
+| `score_v17_lead_half_life_days` | `lead_half_life_days` | 2.0 | 价值 | 主榜时效权重半衰期（天） |
+| `score_v17_extrap_unranked_threshold` | `extrap_unranked_threshold` | 0.30 | 价值 | 主榜外推占比超过该值仅展示分不赋名次 |
+| `score_v17_alpha_temp` | `alpha_temp` | 0.50 | 价值 | 温度分权重 α（降水 1−α） |
+| `score_v17_daily_track_weight` | `daily_track_weight` | 1.00 | 价值 | 日轨相对小时轨权重（小时:日=1:1） |
+| `score_v17_full_leads` | `full_leads` | 16 | 技术 | 分时效榜最大物理时效带数 |
+| `score_v17_temp_tau` | `temp_tau` | 4.0 | 技术 | 温度核 `100·exp(−MAE/τ)` 的误差尺度（°C） |
+| `score_v17_temp_rmse_weight` | `temp_rmse_weight` | 0.0 | 技术 | 温度 RMSE 预留权重（默认 0=纯 MAE） |
+| `score_v17_beta_occ` | `beta_occ` | 0.50 | 价值 | 降水晴雨 HSS 与全样本 CCC 的维内权重 |
+| `score_v17_hourly_1h_weight` | `hourly_1h_weight` | 0.35 | 价值 | 小时轨 1h:3h 守恒窗权重（其余为 3h） |
+| `score_v17_hss_bias_power` | `hss_bias_power` | 0.0 | 技术 | HSS 频率偏差阻尼幂（0=纯 HSS） |
+| `score_v17_precip_log_noise_floor` | `precip_log_noise_floor` | 0.0 | 技术 | ln(1+R) 对数雨量噪声下限（默认 0） |
+| `score_v17_evidence_ref_events` | `evidence_ref_events` | 150.0 | 技术 | 阈值证据饱和事件数 |
+| `score_v17_evidence_half_events` | `evidence_half_events` | 30.0 | 技术 | 证据半饱和事件数 |
+| `score_v17_min_thr_events` | `min_thr_events` | 10.0 | 技术 | 阈值入分最低观测事件数 |
+| `score_v17_min_anchors` | `min_anchors` | 3 | 技术 | 锚定换算所需最少可用锚数 |
+| `score_v17_min_pair_samples_hourly` | `min_pair_samples_hourly` | 120 | 技术 | 小时温度交集最少键数 |
+| `score_v17_min_pair_samples_daily` | `min_pair_samples_daily` | 20 | 技术 | 日温度交集最少键数 |
+| `score_v17_min_pair_wet_hourly` | `min_pair_wet_hourly` | 15 | 技术 | 小时降水交集最少有雨事件数 |
+| `score_v17_min_pair_wet_daily` | `min_pair_wet_daily` | 4 | 技术 | 日降水交集最少有雨事件数 |
+| `score_v17_bootstrap_runs` | `bootstrap_runs` | 1000 | 技术 | 配对块 bootstrap 次数 |
+| `score_v17_bootstrap_seed` | `seed` | 20261227 | 技术 | bootstrap 固定随机种子 |
+| `score_v17_ci_level` | `ci_level` | 0.90 | 技术 | 置信区间水平 |
+| `score_v17_min_valid_boot_frac` | `min_valid_boot_frac` | 0.80 | 技术 | 有效抽样率下限（低于则 CI 显示 —） |
+| `score_v17_low_blocks_threshold` | `low_blocks_threshold` | 5 | 技术 | 少周块提示阈值 |
+| `score_v17_champion_pct_min` | `champion_pct_min` | 0.60 | 技术 | 单一冠军措辞所需最低 bootstrap 夺冠率 |
+<!-- V17_PARAMS_TABLE_END -->

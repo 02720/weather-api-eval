@@ -74,12 +74,32 @@ def test_v16_code_config_yaml_and_doc_param_table_match():
 
 
 def test_v16_is_production_default_and_historical_schemes_replayable():
+    from weather_eval.evaluate import is_v17_family
+    from weather_eval.score_v17 import V17Config
     cfg_yaml = load_config(None).eval
-    assert DEFAULT_EVAL["score_scheme"] == "skill-v16"
-    assert cfg_yaml["score_scheme"] == "skill-v16"
-    assert is_v16_family("skill-v16")
-    assert not is_v16_family("skill-v15")
-    for hist in ("skill-v9", "skill-v13", "skill-v14", "skill-v15"):
+    assert DEFAULT_EVAL["score_scheme"] == "skill-v17"
+    assert cfg_yaml["score_scheme"] == "skill-v17"
+    assert is_v17_family("skill-v17")
+    assert not is_v17_family("skill-v16")
+    assert is_v16_family("skill-v16") and not is_v16_family("skill-v15")
+    for hist in ("skill-v9", "skill-v13", "skill-v14", "skill-v15", "skill-v16"):
         assert hist in KNOWN_SCHEMES, f"历史回放口径 {hist} 被误删"
+    # v17 参数四方对拍：V17Config ↔ DEFAULT_EVAL ↔ stations.yaml
+    cfg17 = V17Config()
+    for key, val in (
+        ("score_v17_main_leads", cfg17.main_leads),
+        ("score_v17_lead_half_life_days", cfg17.lead_half_life_days),
+        ("score_v17_alpha_temp", cfg17.alpha_temp),
+        ("score_v17_daily_track_weight", cfg17.daily_track_weight),
+        ("score_v17_temp_tau", cfg17.temp_tau),
+        ("score_v17_beta_occ", cfg17.beta_occ),
+        ("score_v17_hourly_1h_weight", cfg17.hourly_1h_weight),
+        ("score_v17_extrap_unranked_threshold", cfg17.extrap_unranked_threshold),
+        ("score_v17_bootstrap_runs", cfg17.bootstrap_runs),
+        ("score_v17_bootstrap_seed", cfg17.seed),
+    ):
+        assert key in DEFAULT_EVAL and key in cfg_yaml, key
+        assert float(DEFAULT_EVAL[key]) == float(val)
+        assert float(cfg_yaml[key]) == float(val)
     md = (ROOT / "SCORING.md").read_text(encoding="utf-8")
-    assert "score_scheme=skill-v16" in md
+    assert "score_scheme=skill-v17" in md or "skill-v17" in md

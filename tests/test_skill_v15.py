@@ -191,11 +191,11 @@ def test_sub_1mm_precipitation_is_scored():
 
 
 def test_config_threshold_is_01_and_v15_kept_for_replay():
-    assert DEFAULT_EVAL["score_scheme"] == "skill-v16"
+    assert DEFAULT_EVAL["score_scheme"] == "skill-v17"
     assert DEFAULT_EVAL["rain_hourly_threshold_mm"] == 0.1
     assert DEFAULT_EVAL["rain_daily_threshold_mm"] == 0.1
     cfg = load_config(None)
-    assert cfg.eval["score_scheme"] == "skill-v16"
+    assert cfg.eval["score_scheme"] == "skill-v17"
     assert cfg.eval["rain_hourly_threshold_mm"] == 0.1
     assert cfg.eval["rain_daily_threshold_mm"] == 0.1
     assert ev.is_v15_family("skill-v15")

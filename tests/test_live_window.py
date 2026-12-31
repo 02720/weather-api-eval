@@ -21,6 +21,11 @@ MIN_CFG = {"temp_accuracy_limits": [1, 2], "rain_threshold_mm": 0.1,
            # （v16 生产默认 min_pool_samples=20 / min_wet_samples=10 保持不变，仅本合成夹具放宽）
            "score_v16_min_pool_samples": 4, "score_v16_min_wet_samples": 2,
            "score_v16_min_thr_events": 3,
+           "score_v17_min_pair_samples_hourly": 4,
+           "score_v17_min_pair_samples_daily": 2,
+           "score_v17_min_pair_wet_hourly": 1,
+           "score_v17_min_pair_wet_daily": 1,
+           "score_v17_min_thr_events": 1,
            "board_min_qualified_days": 1, "board_block_min_days": 1,
            "board_block_min_rain_events": 1, "board_block_min_rain_days": 1,
            "board_block_min_cells": 1}
@@ -123,7 +128,7 @@ def _populate_two_months(tmp_path, monkeypatch):
         for h in range(ndays * 24):
             t = base + timedelta(hours=h)
             obs.append({"time": iso(t), "temp": 20.0 + (h % 5),
-                        "rain": 1.0 if h % 12 == 0 else 0.0})
+                        "rain": 1.0 if (h % 12 == 0 and (h // 24) % 3 == 0) else 0.0})
         storage.save_obs("s1", obs)
         for day in range(0, 6):
             issue = base + timedelta(days=day)
@@ -136,8 +141,9 @@ def _populate_two_months(tmp_path, monkeypatch):
                 "data": {"ecmwf_ifs": {
                     "temperature_2m": [20.0 + (day + hh % 5) % 5 + 0.5
                                        for hh in range(24 * 4)],
-                    "precipitation": [1.0 if hh % 12 == 0 else 0.0
-                                      for hh in range(24 * 4)],
+                    "precipitation": [1.0 if (hh % 12 == 0
+                                              and ((day * 24 + hh) // 24) % 3 == 0)
+                                      else 0.0 for hh in range(24 * 4)],
                 }},
             }
             storage.save_forecast_snapshot("s1", "ecmwf_ifs", snap)

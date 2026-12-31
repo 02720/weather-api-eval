@@ -193,7 +193,7 @@ from .stats import (
 )
 from .timeutil import (parse_iso, floor_to_hour, lower_split, upper_split,
                        unfrozen_split, minute_index, clear_minute_index,
-                       clear_axis_cache)
+                       clear_axis_cache, compute_t_base, iso as _iso_t)
 from .snapshot_meta import (FCST_PLAUSIBLE, ISSUE_SOURCE_LABELS,
                             SUSPECT_ISSUE_SOURCES, integrity_summary,
                             plausible_fcst_value, sanitize_hourly_arrays,
@@ -589,7 +589,8 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
             snapshots: dict[tuple[str, str], list[dict]] | None = None,
             require_complete: bool = True,
             require_frozen: bool = True,
-            stats: dict | None = None
+            stats: dict | None = None,
+            lead_reference: str = "issue"
             ) -> tuple[list[dict], list[dict]]:
     """返回 (hourly_records, daily_records)。
 
@@ -660,6 +661,16 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
                 n_hi = upper_split(times, end_dt)
                 # 封存判定的基准时刻：一次定界 + 一次解析，绝不进内层循环
                 frozen_lo, fetched_dt = unfrozen_split(times, snap.get("fetched_at_bj"))
+                # skill-v17：统一信息基准时刻 t_base（阶段 1 口径，逐快照一次）
+                fetched_s = snap.get("fetched_at_bj")
+                if fetched_s and fetched_dt is not None:
+                    t_base_s = _iso_t(compute_t_base(
+                        issue, fetched_dt, snap.get("issue_source"), lead_reference))
+                else:
+                    t_base_s = issue_iso_s
+                    if stats is not None and not fetched_s:
+                        stats["missing_fetched_at_count"] = (
+                            stats.get("missing_fetched_at_count", 0) + 1)
                 if issue_im is not None:
                     # ---- 逐小时常数表（2026-11 性能轮）：每快照一次，全部模型键复用 ----
                     # obs 查找 / minute_index / lead / 天桶 / 封存滞后只依赖
@@ -736,6 +747,7 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
                                 "station": sid, "model": series, "valid_iso": tstr,
                                 "issue_iso": issue_iso_s,
                                 "lead": lead, "bucket": days_off,
+                                "t_base_iso": t_base_s,
                                 "temp_obs": rec.get("temp"),
                                 "temp_fcst": (arr_t[i] if i < lt else None),
                                 "rain_obs": rec.get("rain"),
@@ -773,6 +785,7 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
                                 "station": sid, "model": series, "valid_iso": tstr,
                                 "issue_iso": issue_iso_s,
                                 "lead": lead, "bucket": days_off,
+                                "t_base_iso": t_base_s,
                                 "temp_obs": rec.get("temp"),
                                 "temp_fcst": (arr_t[i] if i < lt else None),
                                 "rain_obs": rec.get("rain"),
@@ -821,6 +834,12 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
                 d_lo = lower_split(times, start_dt)
                 d_hi = upper_split(times, end_dt)
                 d_frozen_lo, fetched_dt = unfrozen_split(times, snap.get("fetched_at_bj"))
+                fetched_s_d = snap.get("fetched_at_bj")
+                if fetched_s_d and fetched_dt is not None:
+                    t_base_d_s = _iso_t(compute_t_base(
+                        issue, fetched_dt, snap.get("issue_source"), lead_reference))
+                else:
+                    t_base_d_s = snap["issue_iso"]
                 # 逐小时常数表（2026-11 性能轮）：day 切片 / 封存标记 / 观测值只依赖
                 # (快照, 小时下标)，与模型无关，每快照求值一次供全部模型键复用
                 #（表项 (day, unfrozen, ot, op, i)；一条小时都不许丢——预报-only
@@ -1007,9 +1026,14 @@ def collect(station_ids: list[str], models: list[str], start_dt, end_dt,
                         # 观测侧有值、但预报侧因封存/缺测全空的记录**保留**：
                         # 它们参与覆盖与缺测披露，但不能进入任何指标（下游按
                         # 两侧成对判定，f_* 全空自然被跳过）。
+                        day_start_dt = parse_iso(f"{day}T00:00")
+                        daily_sealed = bool(
+                            fetched_dt is None or day_start_dt >= fetched_dt)
                         daily_records.append({
                             "station": sid, "model": series, "valid_day": day, "offset": offset,
                             "issue_iso": snap["issue_iso"],
+                            "t_base_iso": t_base_d_s,
+                            "daily_sealed": daily_sealed,
                             "temp_max_obs": o_temp, "temp_max_fcst": f_temp,
                             "temp_min_obs": o_min, "temp_min_fcst": f_min,
                             "rain_obs": o_rain, "rain_fcst": f_rain,
@@ -1050,6 +1074,25 @@ def daily_source_mix(models: list[str], daily: list[dict]) -> dict[str, dict[str
             cell[src] += 1
     # 空桶不输出：报告里"没有样本"就是没有，不必给一个全 0 的结构让人费解
     return {m: slots for m, slots in counts.items() if slots}
+
+
+def _daily_api_share_v17(models: list[str], daily: list[dict]) -> dict[str, float | None]:
+    """skill-v17 诊断：日轨配对样本中源自带日产品补位的比例（按要素计数）。"""
+    num = {m: 0 for m in models}
+    den = {m: 0 for m in models}
+    for r in daily:
+        m = r.get("model")
+        if m not in den:
+            continue
+        for ok_keys, src_key in (
+                (("temp_max_obs", "temp_max_fcst"), "temp_src"),
+                (("temp_min_obs", "temp_min_fcst"), "temp_src"),
+                (("rain_obs", "rain_fcst"), "rain_src")):
+            if r.get(ok_keys[0]) is not None and r.get(ok_keys[1]) is not None:
+                den[m] += 1
+                if r.get(src_key) == "daily":
+                    num[m] += 1
+    return {m: (round(num[m] / den[m], 4) if den[m] > 0 else None) for m in models}
 
 
 def daily_source_mix_summary(mix: dict) -> dict:
@@ -2337,7 +2380,7 @@ SCORE_SCHEME = "skill-v15"
 SCORE_SKILL_K = 1.535
 SCORE_SKILL_CENTER = 50.0
 #: 可以**选择**的评分口径（`apply_score_scheme` 的白名单，含历史回放名）。
-KNOWN_SCHEMES = ("skill-v9", "skill-v13", "skill-v14", "skill-v15", "skill-v16")
+KNOWN_SCHEMES = ("skill-v9", "skill-v13", "skill-v14", "skill-v15", "skill-v16", "skill-v17")
 #: **"指标加权"血统**的判定：凡"软压缩 / 13 项换算 / 降水族内归一 / α 合成 /
 #: 展示增益 / 桶内名次分 R"这些单格机制，都只属于 v5…v12 这条血统。
 #: skill-v13 不在其中——它的 Q 由 `score_v13` 直接从 proper 损失聚合，
@@ -2376,6 +2419,16 @@ def is_v15_family(scheme: str | None = None) -> bool:
 def is_v16_family(scheme: str | None = None) -> bool:
     """当前口径是否是 **skill-v16**（统一无参照内核，一套公式贯穿全部 51 张榜与走势）。"""
     return (SCORE_SCHEME if scheme is None else scheme) == "skill-v16"
+
+
+def is_v17_family(scheme: str | None = None) -> bool:
+    """当前口径是否是 **skill-v17**（物理时效带 + 反重复计票 + 守恒多尺度降水 + 锚定换算）。"""
+    return (SCORE_SCHEME if scheme is None else scheme) == "skill-v17"
+
+
+def is_unified_family(scheme: str | None = None) -> bool:
+    """v16 / v17 统一内核家族（身份展示刻度、配对 bootstrap 与块统计共用路径）。"""
+    return is_v16_family(scheme) or is_v17_family(scheme)
 
 
 def is_v9_family(scheme: str | None = None) -> bool:
@@ -2973,7 +3026,7 @@ def display_dim_score(raw: float | None) -> float | None:
     """
     if raw is None:
         return None
-    if is_v16_family():
+    if is_unified_family():
         return round(float(raw), 2)
     if SCORE_SCHEME in SKILL_SCHEMES:
         return round(float(skill_display(raw)), 2)
@@ -2988,7 +3041,7 @@ def display_composite_score(raw: float | None) -> float | None:
     """
     if raw is None:
         return None
-    if is_v16_family():
+    if is_unified_family():
         return round(float(raw), 2)
     if SCORE_SCHEME in SKILL_SCHEMES:
         return round(float(skill_display(raw)), 2)
@@ -2999,7 +3052,7 @@ def display_ci(ci: list[float] | tuple[float, ...] | None) -> list[float] | None
     """bootstrap 的原始 CI 端点 → 展示刻度（与 display_composite_score 同一映射）。"""
     if not ci:
         return None
-    if is_v16_family():
+    if is_unified_family():
         return [None if v is None else round(float(v), 2) for v in ci]
     if SCORE_SCHEME in SKILL_SCHEMES:
         return [None if v is None else round(float(skill_display(v)), 2)
@@ -4821,7 +4874,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                             obs_maps=obs_maps, snapshots=snapshots,
                             require_complete=require_complete,
                             require_frozen=require_frozen,
-                            stats=collect_stats)
+                            stats=collect_stats,
+                            lead_reference=str(eval_cfg.get(
+                                "score_v17_lead_reference", "issue")))
 
     # 按模型分组一次，后续所有 per-model 统计只遍历各自的记录（不做全量重扫）
     by_model: dict[str, list] = {m: [] for m in models}
@@ -5241,13 +5296,21 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                     max(int(hourly_lead_days), int(daily_max_offset)),
                     _time.perf_counter() - _t_ref)
 
-    # skill-v16 的观测侧固定考卷与阈值证据计数（只读观测，零预报源参与）
+    # skill-v16 / v17 的观测侧固定考卷与阈值证据计数（只读观测，零预报源参与）
     v16_obs_exam = None
+    v17_obs_exam = None
+    v17_daily_api_share: dict[str, float | None] | None = None
     if is_v16_family():
         from .precip_v16 import build_obs_exam_v16
         v16_obs_exam = build_obs_exam_v16(
             obs_maps, station_ids, block_panel["blocks"],
             daily_min_hours=daily_min_hours)
+    if is_v17_family():
+        from .precip_v17 import build_obs_exam_v17
+        v17_obs_exam = build_obs_exam_v17(
+            obs_maps, station_ids, block_panel["blocks"],
+            daily_min_hours=daily_min_hours)
+        v17_daily_api_share = _daily_api_share_v17(models, daily)
 
     # 三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
     _t_res = _time.perf_counter()
@@ -5263,7 +5326,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         daily_track_weight=daily_track_weight,
         model_issue=model_issue, m_eff=holm_m_eff, pt=pt,
         eval_cfg=eval_cfg, v14_refs=v14_refs, v15_refs=v15_refs,
-        v16_obs_exam=v16_obs_exam)
+        v16_obs_exam=v16_obs_exam, v17_obs_exam=v17_obs_exam,
+        daily_api_share=v17_daily_api_share)
     logger.info("分块三榜（含 bootstrap）用时 %.1fs",
                 _time.perf_counter() - _t_res)
     for name, rows in resolution_out["boards"].items():
@@ -5275,12 +5339,14 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     v13_out = resolution_out.get("v13")
     v9_out = resolution_out.get("v9")
     v16_out = resolution_out.get("v16")
-    if v16_out:
-        # skill-v16：全部 48 张分时效榜直接投影同一内核的逐时效分（不再走旧 slope-v2 + 展示增益链）
+    v17_out = resolution_out.get("v17")
+    unified_out = v17_out if v17_out is not None else v16_out
+    if unified_out:
+        # skill-v16/v17：全部 48 张分时效榜直接投影同一内核的逐时效分
         for key in list(leaderboards):
             if key in _BOARD_ORDER:
                 continue
-            board = v16_out.get("lead_boards", {}).get(key)
+            board = unified_out.get("lead_boards", {}).get(key)
             if not board:
                 continue
             _overlay_v16_rows(leaderboards[key], board)
@@ -5298,7 +5364,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             _overlay_v9_rows(leaderboards[key], board,
                              min_coverage=_v9_min_cov, min_events=_v9_min_ev)
             leaderboards[key] = _rank_rows(leaderboards[key], keys=("score",))
-    if v16_out is None:
+    if unified_out is None:
         for key, rows in leaderboards.items():
             rank = 0
             for r in rows:
@@ -5308,16 +5374,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                 else:
                     r["rk"] = None
     else:
-        # v16：最终榜面顺序定稿后统一赋连续名次 1..N（任何同分情况都保证从上到下严格 1..N）
+        # v16/v17：保留统计并列 rk / tier / Holm（绝不重编为连续整数）
         for _rows in leaderboards.values():
-            _seq = 0
-            for _r in _rows:
-                if _r.get("qualified") and _r.get("score") is not None:
-                    _seq += 1
-                    _r["rk"] = _seq
-                else:
-                    _r["rk"] = None
-                _r["tied"] = False
             for _r in _rows:
                 _r["is_top"] = bool(_r.get("rk") == 1)
         # 主榜行补 hourly/daily 交叉引用列
@@ -5330,8 +5388,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                               if r.get("hourly_score") is not None and r.get("daily_score") is not None else None)
 
     rain_no_skill = _rain_no_skill_buckets(leaderboards)
-    if is_v16_family():
-        # v16 的 50 分本身就是无技巧平衡点：把中位降水分贴近 50（±2 分内）的分时效榜如实标出
+    if is_unified_family():
+        # v16/v17 的 50 分本身就是无技巧平衡点：把中位降水分贴近 50（±2 分内）的分时效榜如实标出
         rain_no_skill = {}
         for _key, _rows in leaderboards.items():
             if ":" not in _key:
@@ -5372,8 +5430,8 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
     # 宏观权重（温度:降水）也纳入扰动（P1-2）。
     all_win = difficulty_window.get("all", {})
     _t_ws = _time.perf_counter()
-    if is_v16_family():
-        # v16 不做依赖旧 13 项子分的随机扰动；宏观权重 α 敏感性由 v16 内核解析给出（见下方覆盖）
+    if is_unified_family():
+        # v16/v17 不做依赖旧 13 项子分的随机扰动；宏观权重 α 敏感性由内核解析给出
         ws_champions, ws_macro = [], []
     else:
         ws_champions, ws_macro = _weight_sensitivity_champions_panel(
@@ -5433,25 +5491,25 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "alpha_sensitivity": v9_out["meta"].get("alpha_sensitivity"),
             "scheme": "skill-v9",
         }
-    if v16_out is not None:
-        # v16 的权重敏感性只扰动声明的宏观价值权重 α（温度:降水），在合格源集合上取各端点冠军
-        _qualified16 = {r["model"] for r in (leaderboards.get("all") or [])
+    if unified_out is not None:
+        # v16/v17 的权重敏感性只扰动声明的宏观价值权重 α（温度:降水），在合格源集合上取各端点冠军
+        _qualified_u = {r["model"] for r in (leaderboards.get("all") or [])
                         if r.get("qualified")}
-        _macro16: list[dict] = []
-        for row in (v16_out["meta"].get("alpha_sensitivity") or []):
+        _macro_u: list[dict] = []
+        for row in (unified_out["meta"].get("alpha_sensitivity") or []):
             cand = [(m, s) for m, s in (row.get("scores") or {}).items()
-                    if m in _qualified16 and s is not None]
+                    if m in _qualified_u and s is not None]
             if cand:
                 m, s = max(cand, key=lambda t: t[1])
-                _macro16.append({"alpha": row["alpha"], "model": m,
+                _macro_u.append({"alpha": row["alpha"], "model": m,
                                  "score": round(float(s), 2)})
         weight_sensitivity = {
             "runs": 0, "n_parts": 2,
             "macro_weight_range": [0.3, 0.7],
-            "champions": [], "macro_champions": _macro16,
+            "champions": [], "macro_champions": _macro_u,
             "lead_weight_shares": {}, "lead_schemes": [],
-            "alpha_sensitivity": v16_out["meta"].get("alpha_sensitivity"),
-            "scheme": "skill-v16",
+            "alpha_sensitivity": unified_out["meta"].get("alpha_sensitivity"),
+            "scheme": ("skill-v17" if v17_out is not None else "skill-v16"),
         }
 
     # ---- 得分随时效衰减：小时/日两轨各一份 + 两轨 2:1 合成的综合口径 ----
@@ -5469,9 +5527,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
         score_trend = _v13_trend
     elif v9_out:
         score_trend = v9_out["trend"]
-    if v16_out is not None and v16_out.get("trend"):
-        # v16 衰减曲线直接读取与分时效榜完全同一份已发布数值（逐位一致）
-        score_trend = v16_out["trend"]
+    if unified_out is not None and unified_out.get("trend"):
+        # v16/v17 衰减曲线直接读取与分时效榜完全同一份已发布数值（逐位一致）
+        score_trend = unified_out["trend"]
 
     # 按天样本来源构成（P5/P6）：逐格明细（分模型分日偏移）进
     # report["daily_source_mix"]；meta 只存窗口级汇总——报告页"日轨的样本
@@ -5520,6 +5578,9 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                           if isinstance(resolution_out, dict) else None),
             # skill-v16：统一无参照内核（一套公式贯穿 51 张榜与走势）的完整参数与定义披露。
             "score_v16": ((resolution_out.get("v16") or {}).get("meta")
+                          if isinstance(resolution_out, dict) else None),
+            # skill-v17：物理时效带 + 反重复计票 + 守恒多尺度降水 + 锚定换算。
+            "score_v17": ((resolution_out.get("v17") or {}).get("meta")
                           if isinstance(resolution_out, dict) else None),
             # 单一事实源：评分口径文字定义在 SCORING.md；退役参数只列清单。
             "scoring_doc": "SCORING.md",
@@ -5741,13 +5802,13 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
                  for track in TRACKS}),
             # 展示层维度分增益（当期生效值）：**只作用于展示**。名次、难度对齐、
             # CI 与显著性都在未缩放原始分上算（2026-10-31 复核 P0-3）。
-            "score_index_gain": (1.0 if is_v16_family() else float(_stats.SCORE_INDEX_GAIN)),
+            "score_index_gain": (1.0 if is_unified_family() else float(_stats.SCORE_INDEX_GAIN)),
             "score_index_center": float(_stats.SCORE_INDEX_CENTER),
             # 综合分视图的**总**展示增益（原两层合并）：只作用于榜面综合分与
-            # 其 CI 端点的展示映射，不改名次。skill-v16 无展示增益（恒等 1.0）。
-            "score_composite_gain": (1.0 if is_v16_family() else float(_stats.SCORE_COMPOSITE_GAIN)),
-            # 展示缩放口径标记：v16 内核分数即展示分数（恒等），不做任何二次拉伸/截断。
-            "score_scale_mode": ("identity" if is_v16_family() else "display_only"),
+            # 其 CI 端点的展示映射，不改名次。skill-v16/v17 无展示增益（恒等 1.0）。
+            "score_composite_gain": (1.0 if is_unified_family() else float(_stats.SCORE_COMPOSITE_GAIN)),
+            # 展示缩放口径标记：v16/v17 内核分数即展示分数（恒等），不做任何二次拉伸/截断。
+            "score_scale_mode": ("identity" if is_unified_family() else "display_only"),
             # 降水分"最小存活权重"门槛（当期实际生效值，P8 修法披露）：降水维
             # 存活子分权重低于名义总权重 × 该比例的格判缺测。与点估计/bootstrap
             # 共用同一全局，读者据此能复算"哪些格应该消失"。
@@ -5789,7 +5850,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             # k_eff 继续并列披露——"27 家其实只相当于约 1.6 家独立信源"是读者
             # 判断这张榜含金量时必须知道的事实，与用哪种校正无关。
             "holm": {**holm_disclosure,
-                     "method": ("paired_block_bootstrap_holm" if is_v16_family() else "max_t"),
+                     "method": ("paired_block_bootstrap_holm" if is_unified_family() else "max_t"),
                      "family_actual": resolution_out.get("holm_family") or {}},
             # 天桶难度的劈分设计与各桶难度值：各榜公平性的可核对凭据。
             # 三张榜各一份：总榜的列是 (天桶 × 分辨率) 的笛卡尔积，列标签形如
@@ -5832,6 +5893,7 @@ def _build_report_unlocked(station_ids, models, eval_cfg, start_dt, end_dt,
             "seal_lag_daily_unfrozen_hours": (
                 dict(sorted(collect_stats["daily_unfrozen_hours_by_model"].items()))
                 if collect_stats.get("daily_unfrozen_hours_by_model") else {}),
+            "missing_fetched_at_count": int(collect_stats.get("missing_fetched_at_count", 0)),
             "require_frozen_samples": require_frozen,
             # ---- 起报锚点语义（P0-6）：每源 declaration + 争议理由 ----
             "issue_anchors": model_issue,
@@ -7216,7 +7278,7 @@ def _block_scoring_fingerprint(eval_cfg: dict, models: list[str],
         eval_fp["score_scheme"] = "skill-v13"
     # skill-v15 与 skill-v16 的块内原始充分统计量完全相同（两者都同时落盘 v15 与 v16 原料，
     # 且都不在 SKILL_SCHEMES 中、格子诊断指标一致），共享同一份块缓存、切换口径不重算块。
-    if eval_fp.get("score_scheme") == "skill-v16":
+    if eval_fp.get("score_scheme") in ("skill-v16", "skill-v17"):
         eval_fp["score_scheme"] = "skill-v15"
     payload = {
         "code": code_fp,
@@ -7620,7 +7682,7 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
     # 块缓存指纹把 skill-v16 映射到 skill-v15（两者共用块文件），因此无论先用哪个口径生成缓存，
     # 缓存内都必须同时含有 p["v15"] 与 p["v16"]，否则先跑 v16 会让随后回放 v15 读到缺 v15 的缓存块
     # （真实审计中已抓到过这一单向污染并升 schema 清库）。
-    if (is_v15_family() or is_v16_family()) and pt is not None:
+    if (is_v15_family() or is_unified_family()) and pt is not None:
         from .precip_v15 import block_precip_v15_stats
         for b in blocks:
             k = b["key"]
@@ -7643,7 +7705,7 @@ def _block_panel(models, blocks, hourly, daily, *, obs_maps, station_ids,
 
     # ---- skill-v16 / v15 共用块：v16 原始充分统计量同步落盘 ----
     # 样本掩膜与 _block_panel 分组逐位一致；序列邻域查找使用含 bucket=0 与块外 halo 的完整同轮序列。
-    if (is_v15_family() or is_v16_family()) and pt is not None:
+    if (is_v15_family() or is_unified_family()) and pt is not None:
         from .precip_v16 import block_stats_v16
         for b in blocks:
             k = b["key"]
@@ -8960,7 +9022,8 @@ def _resolution_boards_blocks(
         min_col_frac, ridge, long_tail_board, daily_track_weight,
         model_issue, m_eff=None, pt=None, eval_cfg: dict | None = None,
         v14_refs: tuple | None = None, v15_refs: dict | None = None,
-        v16_obs_exam: dict | None = None) -> dict:
+        v16_obs_exam: dict | None = None, v17_obs_exam: dict | None = None,
+        daily_api_share: dict[str, float | None] | None = None) -> dict:
     """方案 A 的三张分辨率榜：分块加法模型 + 经验贝叶斯收缩 + 分块 bootstrap。
 
     S(m, (块, 天桶)) = α_m + β_(块,天桶) + ε
@@ -8978,7 +9041,16 @@ def _resolution_boards_blocks(
     v14_out = None
     v15_out = None
     v16_out = None
-    if is_v16_family():
+    v17_out = None
+    _v17_cfg = None
+    if is_v17_family():
+        from .score_v17 import config_from_mapping as _cfg17, score_panel as _score_panel_v17
+        _v17_cfg = _cfg17(eval_cfg or {})
+        v17_out = _score_panel_v17(
+            pt, models, blocks, H, D, _v17_cfg,
+            obs_exam=v17_obs_exam, daily_api_share=daily_api_share,
+            bootstrap=True)
+    elif is_v16_family():
         from .score_v16 import config_from_mapping, score_panel as _score_panel_v16
         _v16_cfg = config_from_mapping(
             eval_cfg or {}, alpha=float(SCORE_COMPOSITE_ALPHA),
@@ -9360,7 +9432,9 @@ def _resolution_boards_blocks(
                              for i, m in enumerate(models)},
             thr_hourly=thr_hourly, thr_daily=thr_daily,
             facts_cache=row_facts)
-        if v16_out is not None and name in v16_out["boards"]:
+        if v17_out is not None and name in v17_out["boards"]:
+            _overlay_v16_rows(rows_by_board[name], v17_out["boards"][name])
+        elif v16_out is not None and name in v16_out["boards"]:
             _overlay_v16_rows(rows_by_board[name], v16_out["boards"][name])
         elif v15_out is not None and name in v15_out["boards"]:
             _overlay_v15_rows(rows_by_board[name], v15_out["boards"][name])
@@ -9374,8 +9448,8 @@ def _resolution_boards_blocks(
         point_champs[name] = next((r["model"] for r in ranks
                                    if r.get("qualified") and r.get("score") is not None),
                                   None)
-        if v16_out is not None:
-            # v16 的 rk/tier 来自 _publish_bootstrap（含统计并列），绝不重编为连续整数
+        if v17_out is not None or v16_out is not None:
+            # v16/v17 的 rk/tier 来自内核统计并列，绝不重编为连续整数
             for r in rows_by_board[name]:
                 r["is_top"] = bool(r["model"] == point_champs[name])
         else:
@@ -9395,8 +9469,8 @@ def _resolution_boards_blocks(
     boot_out: dict[str, dict] = {}
     holm_family: dict[str, int | None] = {}
     for name in _BOARD_ORDER:
-        if v16_out is not None:
-            # skill-v16 自带全部 51 张榜的配对块 bootstrap，跳过旧 rank 分重采样
+        if v17_out is not None or v16_out is not None:
+            # skill-v16/v17 自带全部 51 张榜的配对块 bootstrap，跳过旧 rank 分重采样
             continue
         if v15_out is not None:
             # skill-v15 自带配对块 bootstrap（score_panel 内完成），跳过旧 rank 分
@@ -9468,6 +9542,9 @@ def _resolution_boards_blocks(
             r["p_vs_top"] = b.get("p_vs_top") if rankable else None
             r["bootstrap_center_delta"] = (b.get("bootstrap_center_delta")
                                            if rankable else None)
+        if v17_out is not None and name in v17_out["boards"]:
+            _overlay_v16_rows(rows_by_board[name], v17_out["boards"][name])
+            continue
         if v16_out is not None and name in v16_out["boards"]:
             # 覆盖回 v16 分数/CI（上面旧循环可能写入空 boot_out 的 None CI），保留 v16 自有 CI 标记
             _overlay_v16_rows(rows_by_board[name], v16_out["boards"][name])
@@ -9504,19 +9581,23 @@ def _resolution_boards_blocks(
     for name in _BOARD_ORDER:
         d = designs[name]
         rows = rows_by_board[name]
-        if v16_out is not None:
-            # v16 不走双向劈分/EB 设计，给空 buckets 让依赖劈分矩阵的诊断项安全跳过
-            # cell_valid 披露 v16 自身的主榜 (模型, 天桶) 有效覆盖掩膜（供读者核对同考卷覆盖，非旧劈分设计）
+        if v17_out is not None or v16_out is not None:
+            # v16/v17 不走双向劈分/EB 设计，给空 buckets 让依赖劈分矩阵的诊断项安全跳过
             q_lead_flat = []
-            lmx_win = int((_v16_cfg.main_leads if v16_out is not None else 7))
-            lead_q_map = (v16_out.get("lead_boards") or {}) if v16_out else {}
+            _u_out = v17_out if v17_out is not None else v16_out
+            _u_cfg = _v17_cfg if v17_out is not None else _v16_cfg
+            lmx_win = int((_u_cfg.main_leads if _u_cfg is not None else 16))
+            lead_q_map = (_u_out.get("lead_boards") or {}) if _u_out else {}
             for _m in models:
                 for _li in range(1, max(lmx_win, 1) + 1):
                     _r_q = (lead_q_map.get(f"{name}:{_li}d") or {}).get(_m) or {}
                     q_lead_flat.append(bool(_r_q.get("score") is not None))
-            win = {"buckets": [], "score_scheme": "skill-v16",
+            _u_scheme = "skill-v17" if v17_out is not None else "skill-v16"
+            win = {"buckets": [], "score_scheme": _u_scheme,
                    "cell_valid": q_lead_flat,
-                   "note": "v16 主榜为同一内核 1~7 天时效分的时效加权平均（无双向难度劈分、无 EB 收缩）"}
+                   "note": ("v17 主榜为 1~16 天物理时效带分的时效加权平均（缺失时效仅主榜用锚定组冻结斜率外推）"
+                            if v17_out is not None else
+                            "v16 主榜为同一内核 1~7 天时效分的时效加权平均（无双向难度劈分、无 EB 收缩）")}
         else:
             win = _board_window_blocks(
                 models, name, d, specs[name], H, D, K, blocks, long_tail_board)
@@ -9558,7 +9639,7 @@ def _resolution_boards_blocks(
         margin = float(all_rows[0]["score"] - all_rows[1]["score"])
         champ_pct = all_rows[0].get("champion_pct")
         tier_rows = [all_rows[0]]
-        if is_v9_family() or is_v13_family() or is_v16_family():
+        if is_v9_family() or is_v13_family() or is_unified_family():
             # 不再用边缘 CI 宽：绝对分的边缘区间含共享天气块的共同波动，
             # 用 8 分的边缘宽去圈并列会把 30/33 家都圈成第一梯队，那不是
             # 保守，是把"分不出"变成一个无信息的答案。配对差分的噪声小
@@ -9584,12 +9665,33 @@ def _resolution_boards_blocks(
                      "主标题只报“第一梯队（统计不可分辨）”，不报单一冠军。"
                      + (" v9/v13 的不可分辨集用配对差分检验判定，不用边缘 CI 重叠。")),
         }
-    if is_v16_family() and champion_view is not None:
+    if v17_out is not None and champion_view is not None:
+        _tier_a = [r for r in all_rows if r.get("tier") == "A"]
+        _top = all_rows[0]
+        _pct = _top.get("champion_pct")
+        _single_lead = (len(_tier_a) == 1
+                        and isinstance(_pct, (int, float))
+                        and float(_pct) >= float(_v17_cfg.champion_pct_min if _v17_cfg else 0.60))
+        if _single_lead:
+            champion_view = dict(champion_view, downgraded=False,
+                                 tier_models=[_top["model"]],
+                                 note="唯一第一档且 bootstrap 夺冠率 ≥ 60%，可报领先")
+        else:
+            _ms = [r["model"] for r in _tier_a] or [r["model"] for r in all_rows
+                                                    if r.get("rk") == 1]
+            champion_view = dict(
+                champion_view, downgraded=True, tier_models=_ms,
+                note=f"第一梯队共 {len(_ms)} 家（统计并列，最高 bootstrap 夺冠频率 "
+                     f"{_pct if _pct is not None else '—'}%）")
+    elif is_v16_family() and champion_view is not None:
         # v16 榜面为连续名次 1..N，横幅直接报第 1 名领先者，不报“第一梯队 N 家不可分辨”
         champion_view = dict(champion_view, downgraded=False,
                              tier_models=[champion_view["model"]])
     boards_out = rows_by_board
     point_out = (
+        {name: v17_out["point_scores"].get(name, v17_out["point_scores"]["all"])
+         for name in _BOARD_ORDER}
+        if v17_out is not None else
         {name: v16_out["point_scores"].get(name, v16_out["point_scores"]["all"])
          for name in _BOARD_ORDER}
         if v16_out is not None else
@@ -9615,6 +9717,7 @@ def _resolution_boards_blocks(
         "v14": v14_out,
         "v15": v15_out,
         "v16": v16_out,
+        "v17": v17_out,
     }
 
 
@@ -9795,12 +9898,17 @@ def _board_menu(models: list[str], leaderboards: dict[str, list[dict]]) -> list[
     前端拿到菜单后仍从 report.leaderboards 里按 key 取现成的行。
     """
     menu: list[dict] = []
-    _v16_desc_map = {
+    _v16_desc_map = ({
+        "all": ("把小时与日两轨合成（1:1）：温度分与降水分各半；主榜为未来 1~16 天物理时效带分的"
+                "半衰期 2.0 天加权平均（外推占比 >30% 仅展示分不赋名次）。"),
+        "hourly": "只看「某日几点」准不准（小时轨）：exp(-MAE/4) 温度分 + 守恒 1h/3h 窗 HSS + 全样本雨量 CCC。",
+        "daily": "只看「这一天」准不准（日轨）：日最高/最低合并 MAE 温度分 + 日累计 24h HSS 与全样本雨量 CCC。",
+    } if is_v17_family() else {
         "all": ("把小时与日两轨合成：温度分与降水分各半，主榜为未来 1~7 天各时效分的时效加权平均"
                 "（100=完美、50=无技巧平衡点；覆盖≥90%且有效周块达标者参与正式排名）。"),
         "hourly": "只看「某日几点」准不准（小时轨）：逐小时温度分 + 多阈值邻域容差晴雨判别分 + 湿域雨量分。",
         "daily": "只看「这一天」准不准（日轨）：日最高/最低温度分均值 + 日累计降水多阈值判别与雨量分。",
-    } if is_v16_family() else None
+    }) if is_unified_family() else None
     for key in _BOARD_ORDER:
         rows = leaderboards.get(key) or []
         n = sum(1 for r in rows if r.get("score") is not None)
@@ -9818,7 +9926,7 @@ def _board_menu(models: list[str], leaderboards: dict[str, list[dict]]) -> list[
         menu.append({"key": k, "label": f"综合·提前{day[:-1]}天", "group": "all",
                      "day": int(day[:-1]), "n_models": n,
                      "desc": (f"只看提前 {day[:-1]} 天：同一内核的小时轨与日轨分按小时:日权重合成综合分"
-                              f"（两轨缺一即缺，与综合口径走势曲线同点同值）" if is_v16_family() else
+                              f"（两轨缺一即缺，与综合口径走势曲线同点同值）" if is_unified_family() else
                               f"只看提前 {day[:-1]} 天：小时榜与日榜的分数各半合成一个"
                               f"综合分（两轨缺一即缺，单轨无结论不进综合）")})
     for track in TRACKS:

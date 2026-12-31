@@ -68,6 +68,31 @@ def ymd(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%d")
 
 
+def compute_t_base(issue_dt: datetime, fetched_dt: datetime | None,
+                   issue_source: str | None, lead_ref: str = "issue") -> datetime:
+    """skill-v17 统一有效信息基准时刻 ``t_base``（北京时 naive datetime）。
+
+    * ``lead_ref="first_seen"``（阶段 2）且抓取时刻可得：以抓取整点作为全源统一基准；
+    * ``issue_source ∈ {request_floor, data_updated, mixed}`` 且抓取时刻可得：
+      ``t_base = min(issue_dt, floor_hour(fetched_dt))``（同一轮 API 抓取不晚于起报时刻
+      时，信息实际在抓取整点才可得，避免商业源“起报锚点早于抓取”的虚高时效）；
+    * 其余（model_run / axis_start / 缺失抓取时刻）：``t_base = issue_dt``。
+    """
+    if lead_ref == "first_seen" and fetched_dt is not None:
+        return floor_to_hour(fetched_dt)
+    if issue_source in ("request_floor", "data_updated", "mixed") and fetched_dt is not None:
+        return min(issue_dt, floor_to_hour(fetched_dt))
+    return issue_dt
+
+
+def lead_band_hours(lead_h: int | float) -> int:
+    """物理 24h 时效带：``lead_h ∈ 1..384 → band ∈ 1..16``；越界返回 0（不入样）。"""
+    lh = float(lead_h)
+    if lh < 1 or lh > 384:
+        return 0
+    return int((lh - 1.0) // 24.0) + 1
+
+
 def hour_bucket_days(lead_hours: int) -> int:
     """把时效（小时）映射到 1..16 的"天桶"标签。
 
