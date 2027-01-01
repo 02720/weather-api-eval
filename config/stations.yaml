@@ -117,8 +117,35 @@ stations:
 eval:
   # 默认 skill-v17（物理时效带 + 反重复计票 + 守恒多尺度降水 + 锚定组逐锚换算）；
   # skill-v16 / skill-v15 / skill-v14 / skill-v13 / skill-v9 保留供历史回放。
-  score_scheme: skill-v17
+  score_scheme: skill-v18
   # —— skill-v17：物理 24h 时效带 + 锚定组逐锚换算 + 守恒多尺度降水 ——
+  # —— skill-v18（生产口径）：t_info + 可加适当损失 + 非平衡面板 ——
+  score_v18_main_leads: 16
+  score_v18_full_leads: 16
+  score_v18_alpha_temp: 0.50
+  score_v18_daily_track_weight: 1.00
+  score_v18_lead_half_life_days: 5.0
+  score_v18_ms_windows: [[1, 0.50], [3, 0.30], [6, 0.20]]
+  score_v18_spois_a_hourly: 0.5
+  score_v18_spois_a_daily: 5.0
+  score_v18_tau_temp: 5.0
+  score_v18_tau_precip_hourly: 0.50
+  score_v18_tau_precip_daily: 10.0
+  score_v18_shrink_prior_days: 14.0
+  score_v18_huber_k: 4.0
+  score_v18_fit_max_iter: 120
+  score_v18_fit_tol: 0.0001
+  score_v18_fit_warmup: 6
+  score_v18_daily_min_hours: 20
+  score_v18_daily_api_mode_min_share: 0.80
+  score_v18_lead_max_hours: 384
+  score_v18_bootstrap_runs: 120
+  score_v18_bootstrap_iters: 8
+  score_v18_bootstrap_batch: 10
+  score_v18_bootstrap_seed: 20270101
+  score_v18_ci_level: 0.90
+  score_v18_ci_wide_threshold: 20.0
+  # —— skill-v17（历史回放）——
   score_v17_lead_reference: issue
   score_v17_main_leads: 16
   score_v17_full_leads: 16

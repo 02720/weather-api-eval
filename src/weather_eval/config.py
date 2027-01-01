@@ -12,10 +12,40 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v17",      # 评分口径唯一生产缺省（2026-12 skill-v17）。
+    "score_scheme": "skill-v18",      # 评分口径唯一生产缺省（2027-01 skill-v18）。
                                        # v17：物理时效带 + 反重复计票 + 守恒多尺度降水 +
                                        # 锚定组逐锚换算；v16/v15/v14/v13/v9 保留供历史回放。
-    # ---- skill-v17（2026-12）物理时效带 + 锚定换算 ----
+    # ---- skill-v18（2027-01）统一 t_info + 可加适当损失 + 非平衡面板 ----
+    # 温度 MAE；降水 1h/3h/6h 守恒 MS-SPois（a=0.5 mm/h）与日 SPois（a=5 mm/d）；
+    # 源效应与格难度在 (站×7天块×时效带) 面板上联合估计；主榜为覆盖内期望效用。
+    # 价值参数（改任一项 = 口径变更）：
+    "score_v18_main_leads": 16,
+    "score_v18_full_leads": 16,
+    "score_v18_alpha_temp": 0.50,
+    "score_v18_daily_track_weight": 1.00,
+    "score_v18_lead_half_life_days": 5.0,
+    "score_v18_ms_windows": [[1, 0.50], [3, 0.30], [6, 0.20]],
+    "score_v18_spois_a_hourly": 0.5,
+    "score_v18_spois_a_daily": 5.0,
+    "score_v18_tau_temp": 5.0,
+    "score_v18_tau_precip_hourly": 0.50,
+    "score_v18_tau_precip_daily": 10.0,
+    # 技术参数：
+    "score_v18_shrink_prior_days": 14.0,
+    "score_v18_huber_k": 4.0,
+    "score_v18_fit_max_iter": 120,
+    "score_v18_fit_tol": 0.0001,
+    "score_v18_fit_warmup": 6,
+    "score_v18_daily_min_hours": 20,
+    "score_v18_daily_api_mode_min_share": 0.80,
+    "score_v18_lead_max_hours": 384,
+    "score_v18_bootstrap_runs": 120,
+    "score_v18_bootstrap_iters": 8,
+    "score_v18_bootstrap_batch": 10,
+    "score_v18_bootstrap_seed": 20270101,
+    "score_v18_ci_level": 0.90,
+    "score_v18_ci_wide_threshold": 20.0,
+    # ---- skill-v17（2026-12）物理时效带 + 锚定换算（历史回放） ----
     "score_v17_lead_reference": "issue",
     "score_v17_main_leads": 16,
     "score_v17_full_leads": 16,

@@ -1,15 +1,15 @@
 # 评分口径（单一事实源）
 
-> **当前生产口径：`score_scheme=skill-v16`**（2026-12 统一无参照内核：一套公式贯穿
-> 全部 51 张既有榜与得分走势；内核 `src/weather_eval/score_v16.py` + 充分统计量
-> `src/weather_eval/precip_v16.py`）。生产定义见 **§21**。
-> 历史回放口径 `skill-v15`（§20）、`skill-v14`（§19）、`skill-v13`（§18）与 `skill-v9`（§14）
-> 均在 `KNOWN_SCHEMES` 中保留可回放；§1–§19 仅描述各自历史版本，不是现行定义。
+> **当前生产口径：`score_scheme=skill-v18`**（统一信息时刻 + 可加适当损失 +
+> 非平衡面板 + 覆盖内期望效用；内核 `src/weather_eval/score_v18.py`）。生产定义见 **§23**。
+> 历史回放口径 `skill-v17`（§22）、`skill-v16`（§21）、`skill-v15`（§20）、`skill-v14`（§19）、
+> `skill-v13`（§18）与 `skill-v9`（§14）均在 `KNOWN_SCHEMES` 中保留可回放；
+> §1–§22 仅描述各自历史版本，不是现行定义。
 
-本文件按章节记录各代口径。**现行生产口径的唯一文字定义源是 §21**：代码参数
-（`score_v16.V16Config`）、默认配置（`config.py DEFAULT_EVAL`）、用户配置
-（`config/stations.yaml`）与 §21 参数表由 `tests/test_scoring_contract.py` 逐项机器对拍；
-测试与性质断言见 `tests/test_skill_v16.py`。历史各节中原先对代码不一致的描述，
+本文件按章节记录各代口径。**现行生产口径的唯一文字定义源是 §23**：代码参数
+（`score_v18.V18Config`）、默认配置（`config.py DEFAULT_EVAL`）、用户配置
+（`config/stations.yaml`）与 §23 参数表由 `tests/test_scoring_contract.py` 逐项机器对拍；
+测试与性质断言见 `tests/test_skill_v18.py`。历史各节中原先对代码不一致的描述，
 已在对应小节保留原文并加审计注记（如 §20.6），不篡改历史记录。
 
 > **2026-11 第一性原理复核（skill-v5 修订）**：本轮改的是"测量机制"而不是
@@ -2128,3 +2128,186 @@ Q_P = β_occ · Q_occ + (1 − β_occ) · Q_amt        （β_occ = 0.7）
 | `score_v17_low_blocks_threshold` | `low_blocks_threshold` | 5 | 技术 | 少周块提示阈值 |
 | `score_v17_champion_pct_min` | `champion_pct_min` | 0.60 | 技术 | 单一冠军措辞所需最低 bootstrap 夺冠率 |
 <!-- V17_PARAMS_TABLE_END -->
+
+---
+
+## 23. skill-v18（当前生产口径）：统一信息时刻 + 可加适当损失 + 非平衡面板 + 覆盖内期望效用
+
+> **唯一事实源**：本节是现行 `score_scheme=skill-v18` 的文字定义。代码实现
+> `src/weather_eval/score_v18.py`；默认参数 `config.py DEFAULT_EVAL`、用户配置
+> `config/stations.yaml`、`V18Config` 与本节参数表由 `tests/test_scoring_contract.py`
+> 逐项机器对拍。§1–§22 全部是历史回放口径。
+
+### 23.1 设计公理
+
+1. **目标同一**：同一站、同一有效时刻/自然日、同一累计窗口、同一提前量才可比较。
+2. **损失先于分数**：先定义逐样本损失，再累加/求均值，最后只作一次效用映射。
+3. **严格适当性**：温度用绝对误差（对条件中位数一致）；降水用移位泊松偏差
+   （对条件均值严格一致），原生支持 0 mm，不诱导恒报干或虚报。
+4. **全数据**：不做共同评测窗口、不做两两交集、不设样本量/事件数/覆盖/外推门槛；
+   所有合法封存配对进入面板。因 `require_frozen` 被排除的事后取数样本不计分。
+5. **无参照预报行**：没有气候基准、持续性基准、集合均值、锚定组、设计队列。
+   难度参数 `d_{b,站,块}` 只在同一道题的源间差分中被消掉，不产生预报值，不参与排名。
+6. **无外推**：缺失时效不插值、不桥接、不填 0/50；分时效榜缺格为 `None`，主榜只在
+   源实际覆盖的带上求覆盖内期望。
+7. **不确定性先于名次**：每个分数附 90% 区间与名次区间；档位是传递闭包的统计
+   不可分辨集合，不伪造成精确名次。
+
+### 23.2 信息时刻与样本单元
+
+- 信息时刻统一为
+  `t_info = ceil_hour(max(issue_iso, fetched_at_bj))`：预报既已发布又被抓取之后的
+  第一个整点。缺少 `fetched_at_bj` 的历史快照回退到 `issue_iso` 并记入
+  `meta.score_v18.cases_meta.t_info_fallback_count`；抓取字段早于 issue 时取 issue。
+- 小时目标：目标时刻 `v` 入样要求 `v − 1h ≥ t_info` 且
+  `1 ≤ (v − t_info)/1h ≤ 384`。温度与 1h 降水共用同一严格封存集合；25 天后的样本
+  不入样。时效带 `b = floor(((v − t_info)/1h − 1)/24) + 1 ∈ 1..16`。
+- 日目标：`D 00:00 ≥ t_info` 且自然日偏移 `L_day = D − date(t_info) ∈ 1..16`。
+  观测日值由观测独立聚合，温度与降水各要求 ≥ `daily_min_hours`（20）个有效小时；
+  预报缺测不改变观测日值。
+- 日轨预报来源按源固定：原生日产品可用快照占比 ≥ 0.80 的源统一优先用原生日块，
+  否则统一用小时聚合（各日需 ≥ 20 个封存有效小时）；同一天若原生字段缺某个要素，
+  该要素单独回退小时聚合。`meta.score_v18.cases_meta.daily_source_mode/daily_api_share`
+  披露。
+- 反重复：同一 `(源, 站, 有效目标, 带)` 的多份快照取等权平均（等价 `1/C`），
+  不增加票数。
+- 数据口径修复：`zmtq_v1` 的 `/actual` 逐小时降水在归档中 99.69% 为 0/1 编码，
+  不是 mm，v18 停用其小时降水（保留小时温度与日降水）；全部快照的时间轴缺失/
+  非法时刻直接跳过该快照。
+
+### 23.3 损失核
+
+**温度**（°C）：
+
+- 小时：`ℓ_T = |F − O|`；日：`ℓ_T = ½(|F_max − O_max| + |F_min − O_min|)`。
+- 对条件中位数严格一致；无 `±2°C` 折点、无 `exp/tanh` 子分。
+
+**降水**（严格适当、无条件全样本）：
+
+- 移位泊松偏差：`d_SP(f, o; a) = (o+a) ln((o+a)/(f+a)) − (o−f)`，`f,o ≥ 0, a > 0`。
+- 小时：在**同一快照、相邻时间戳严格差 1h、全部已封存且两侧有限**的连续序列上，
+  计算 1h、3h、6h 均值雨强（mm/h）上的 `d_SP(·; a_h=0.5)`，按固定价值权重
+  `0.50 / 0.30 / 0.20` 加权；3h/6h 窗结果归到窗口中心时刻。任一小时缺测或时间
+  断缝即断开窗口，绝不跨缝或填 0。
+- 日：`d_SP(F_24h, O_24h; a_d=5.0)`（mm/d）。
+- 低基率下不仅不奖励恒报干：对条件均值严格一致，真实条件均值优于任何常数/缩放策略。
+
+### 23.4 非平衡面板估计（扣掉题目难度，不产生预报值）
+
+对每个 `(轨道, 维度)` 分别拟合：
+
+```
+E[ y_{m,c} ] = exp( a_{m,b} + d_{b,c} + β_b·(ℓ_{m,c} − ℓ̄_{c}) ),   c = (站, 7天块),  b = 1..16
+```
+
+其中 `ℓ_{m,c}` 是该格的平均物理提前小时（天），`ℓ̄_c` 为该格跨源均值；常数列已由
+`d_{b,c}` 吸收。小时轨估计 `β_b` 以消除同一 24h 带内不同抓取节奏（06/13/20 时）
+造成的提前量差；日轨按自然日偏移分带，无带内提前量协变量。
+
+- `y_{m,c}` 是该源在该格（站×块×带）的日均损失（温度或降水），由日粒度充分统计量
+  加权平均；权重是有效目标数（证据权重，不改变价值定义）。
+- `a_{m,b}`：源在带 `b` 的实力偏移（越低越好）；`d_{b,c}`：该带在该站×块的题目难度。
+  规范 `median_m a_{m,b} = 0`。
+- 求解：Poisson 对数连接拟似然的块坐标下降。源效应 `a` 每一步严格使用原始权重
+  （**不加 Huber / winsorize / 截断**，杜绝不对称鲁棒权对右尾的赌徒偏置）；
+  题难度 `d` 在 6 步热身后使用跨源 Huber（`k=4.0`）隔离单格故障源。
+- 只保留最大源连通分量与有信息格（格内 ≥2 源且有正损失）。**连通性/孤立是结构
+  诊断，不是覆盖门槛**。孤立源（与主分量无共同题目）仍按其自身绝对损失发布
+  0–100 分与 bootstrap 区间，但 `comparable=False, qualified=False, rk=None`，
+  绝不与主分量混排名。
+- 稀疏带收缩：无额外假设的点收缩，仅把带内源效应按证据天数向 `r=1` 温和收缩：
+  `shrink = days/(days + 14)`，其中 `days = Wsum/24`（小时轨）或 `Wsum`（日轨）；
+  之后 `r = exp(clip(a,−3,3)·shrink)`。零损失且有效观测的源 `r=0`。
+
+### 23.5 覆盖内期望效用（主榜）
+
+每带参考损失 `L_ref[b] = mean_c exp(d_{b,c})`，标准参考损失
+`L_ref* = Σ_b W_b L_ref[b] / Σ_b W_b`，`W_b ∝ 0.5^{(b−1)/H}`（`H=5.0` 天）。
+
+对源 `m`，令 `V_m` 为其有有效连通观测的带集合：
+
+```
+L_m,main = L_ref* · Σ_{b∈V_m} W_b · r_{m,b} / Σ_{b∈V_m} W_b
+L_m,b    = L_ref[b] · r_{m,b}                  （仅 b∈V_m；否则 None）
+```
+
+**为什么无外推也可比**：每个 `r_{m,b}` 是相对同一批题上同台源中位损失的比值，题目
+难度（站点、周次、时效）已经在同一道题的差分中消掉；因此缺少某几带的源不会因为
+“只答了简单题”而占便宜，也不会被填入任何未观测数值。`V_m` 外的带不产生数值
+（`extrap_share ≡ 0`）。
+
+### 23.6 效用映射与综合分
+
+- 温度：`Q_T = 100 / (1 + L_T / τ_T)`，`τ_T = 5.0 °C`（`L_T` 单位 °C，即 MAE）。
+- 降水小时/日：`Q_P = 100 / (1 + L_P / τ_P)`，`τ_{P,h}=0.50`、`τ_{P,d}=10.0`。
+- 综合：`Q = α·Q_T + (1−α)·Q_P`，`α=0.50`；`all` 轨：
+  `Q_all = w_h·Q_h + w_d·Q_d`，`w_h:w_d = 1:1`（`daily_track_weight=1.0`）。
+- 端点语义：`100 = 理论零误差`；`50 = 等效损失等于尺度 τ 的效用中点`，**不是**
+  无技巧、气候态或同台平均；无硬截断，不写 `np.clip`。
+- 分时效榜：直接用 `L_{m,b}` 算 `temp_score/precip_score/score`；`all:Nd` 的维度分
+  是小时轨与日轨同带维度分的轨道加权，综合分按 α 合成。
+- 严格恒等式：每行 `score = α·temp_score + (1−α)·precip_score`（发布精度容差 0.01）；
+  `score_trend` 直接读取 48 张分时效榜同一字段，逐位相等。
+- `d_daily_api_share`、`coverage`、`w_miss`、`n_blocks`、`horizon_days`、
+  `temp_equiv_mae`、`precip_equiv_loss`、`raw_score`、`shrink_factor` 随行披露。
+
+### 23.7 不确定性、名次与梯队
+
+- 重采样单位：7 天自然块（周一锚定，全部块参与）。每次用两级贝叶斯权重：
+  块权重 `w_b ~ Exp(1)`（跨源/站/维/榜共享，保留同涨同落） × 块内日权重
+  `u_d ~ Exp(1)`（防止仅 1 个块的新源区间退化）。权重恒 >0，不掉块、不断图。
+- 每一轮重抽样都完整重算：日粒度加权 → 格均值 → Poisson 面板重新拟合（源效应
+  严格原始权重）→ `L_ref` / 覆盖内期望 → 4 个维度 → 51 张榜。
+- `B=120`，固定种子 `20270101`；`ci90 = [P5, P95]`（包住点估计并保留 bootstrap 偏态）。
+- `rk` = 标准竞赛排名（`1 + #{严格高于它的源数}`），永不由档位编号覆盖；
+  `tier` = 传递闭包：从第一名起向后扩展连续段，段内任意两源的配对差 90% 区间
+  都跨 0 才并入同一档，否则截断。同档内不可分辨，跨档可分辨。
+- `sig_vs_top` 用 Holm 控制「与榜首」族错误率；`n_better_sig/n_worse_sig` 在每个源
+  的对手族内 Holm 校正；榜首自身 `sig_vs_top=False, p_vs_top=None`。
+  单侧 p 值由配对差 bootstrap 标准差做正态尾近似（B=120 时经验分位 p 的离散
+  下界会被 Holm×32 锁死）；`pairwise` 同时保留经验分位 p 供核对。
+  `mdd_vs_top = 1.645·SE(配对差)`。
+- 孤立/不可比源不参与上述排名与检验，但保留 `score` 与 bootstrap 区间。
+
+### 23.8 参数表（`V18Config` ↔ `DEFAULT_EVAL` ↔ `stations.yaml` ↔ 本节）
+
+<!-- V18_PARAMS_TABLE_START -->
+| 配置键 | V18Config 字段 | 默认值 | 性质 | 说明 |
+| --- | --- | ---: | --- | --- |
+| `score_v18_main_leads` | `main_leads` | 16 | 截断 | 主榜时效带数 1..16；超出 384h 不入样 |
+| `score_v18_full_leads` | `full_leads` | 16 | 截断 | 分时效榜最远带 |
+| `score_v18_alpha_temp` | `alpha_temp` | 0.50 | 价值 | 温度占综合分权重 |
+| `score_v18_daily_track_weight` | `daily_track_weight` | 1.00 | 价值 | `all` 轨日轨相对小时轨权重（1.0 = 1:1） |
+| `score_v18_lead_half_life_days` | `lead_half_life_days` | 5.0 | 价值 | 主榜时效权重半衰期 `W_b ∝ 0.5^{(b−1)/H}` |
+| `score_v18_spois_a_hourly` | `spois_a_hourly` | 0.5 | 物理/技术 | 小时 SPois 移位常数（mm/h） |
+| `score_v18_spois_a_daily` | `spois_a_daily` | 5.0 | 物理/技术 | 日 SPois 移位常数（mm/d） |
+| `score_v18_tau_temp` | `tau_temp` | 5.0 | 冻结刻度 | 温度效用中点（°C，MAE=5°C → 50 分） |
+| `score_v18_tau_precip_hourly` | `tau_precip_hourly` | 0.50 | 冻结刻度 | 小时/综合降水效用中点（SPois 单位） |
+| `score_v18_tau_precip_daily` | `tau_precip_daily` | 10.0 | 冻结刻度 | 日降水效用中点（SPois mm/d 单位） |
+| `score_v18_shrink_prior_days` | `shrink_prior_days` | 14.0 | 技术 | 稀疏带向 r=1 收缩的证据先验天数 |
+| `score_v18_huber_k` | `huber_k` | 4.0 | 技术 | 仅题难度 `d` 更新的 Huber 阈值（`a` 永不使用） |
+| `score_v18_fit_max_iter` | `fit_max_iter` | 120 | 技术 | 面板拟合最大迭代 |
+| `score_v18_fit_tol` | `fit_tol` | 0.0001 | 技术 | 面板拟合收敛阈值 |
+| `score_v18_fit_warmup` | `fit_warmup` | 6 | 技术 | Huber 启动前热身步数 |
+| `score_v18_daily_min_hours` | `daily_min_hours` | 20 | 数据契约 | 观测日值有效小时门槛 |
+| `score_v18_daily_api_mode_min_share` | `daily_api_mode_min_share` | 0.80 | 数据契约 | 源固定使用原生日块的最低可用占比 |
+| `score_v18_lead_max_hours` | `lead_max_hours` | 384 | 截断 | 小时样本最大提前量 |
+| `score_v18_bootstrap_runs` | `bootstrap_runs` | 120 | 计算 | 两级贝叶斯重采样次数 |
+| `score_v18_bootstrap_iters` | `bootstrap_iters` | 8 | 计算 | 每轮面板重拟合迭代数（从点估计热启动） |
+| `score_v18_bootstrap_batch` | `bootstrap_batch` | 10 | 计算 | 批量向量化大小（只影响性能） |
+| `score_v18_bootstrap_seed` | `bootstrap_seed` | 20270101 | 计算 | 固定随机种子 |
+| `score_v18_ci_level` | `ci_level` | 0.90 | 统计 | 90% 置信区间与档位族错误率 |
+| `score_v18_ci_wide_threshold` | `ci_wide_threshold` | 20.0 | 统计 | 区间过宽标记阈值（分） |
+<!-- V18_PARAMS_TABLE_END -->
+
+`ms_windows` 默认 `[[1,0.50],[3,0.30],[6,0.20]]` 在配置中登记并由契约测试核对。
+
+### 23.9 验证与已知边界
+
+- 性质测试：`tests/test_skill_v18.py` 锁定 SPois 均值一致性、双曲映射端点/单调、
+  守恒窗不跨缝、`t_info` 封存、无覆盖奖励的面板恢复、完美预报 100、无外推、
+  zmtq 小时降水停用、51 榜/恒等式/趋势逐位一致、bootstrap 确定性与非退化区间。
+- 边界：当前只有 4 站、约 5 个月、23 个 7 天块；相邻名次多数在统计上不可分辨。
+  城市吸附、整数温度量化、翻斗雨量计漏测是测量地板，只能披露不能由公式消除。
+  MNAR（源因自身短板回避某些题）无法由面板完全消除；分时效榜与覆盖列是主要对照。
+  4 站之外的扩展与跨季积累才是压窄区间的根本手段。
