@@ -1,0 +1,485 @@
+[
+  {
+    "at": "2026-12-28T01:59:19",
+    "stations": {
+      "wuzhou": {
+        "degraded": true,
+        "n_records": 17,
+        "n_filled": 17,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wuzhou 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 17,
+            "n_hours": 17,
+            "n_used": 17,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T01:00",
+            "age_hours": 0.988621698888889,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "bobai": {
+        "degraded": true,
+        "n_records": 17,
+        "n_filled": 17,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 bobai 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 17,
+            "n_hours": 17,
+            "n_used": 17,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T01:00",
+            "age_hours": 0.9887002794444445,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "pingnan": {
+        "degraded": true,
+        "n_records": 17,
+        "n_filled": 17,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 pingnan 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 17,
+            "n_hours": 17,
+            "n_used": 17,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T01:00",
+            "age_hours": 0.9887329277777778,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "wanning": {
+        "degraded": true,
+        "n_records": 17,
+        "n_filled": 17,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wanning 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 17,
+            "n_hours": 17,
+            "n_used": 17,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T01:00",
+            "age_hours": 0.9887690891666667,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-28T10:02:00",
+    "stations": {
+      "wuzhou": {
+        "degraded": true,
+        "n_records": 8,
+        "n_filled": 8,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wuzhou 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 8,
+            "n_hours": 8,
+            "n_used": 8,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T09:00",
+            "age_hours": 1.0332899358333334,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "bobai": {
+        "degraded": true,
+        "n_records": 8,
+        "n_filled": 8,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 bobai 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 8,
+            "n_hours": 8,
+            "n_used": 8,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T09:00",
+            "age_hours": 1.0334664252777779,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "pingnan": {
+        "degraded": true,
+        "n_records": 8,
+        "n_filled": 8,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 pingnan 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 8,
+            "n_hours": 8,
+            "n_used": 8,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T09:00",
+            "age_hours": 1.0333430472222223,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "wanning": {
+        "degraded": true,
+        "n_records": 8,
+        "n_filled": 8,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wanning 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 8,
+            "n_hours": 8,
+            "n_used": 8,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T09:00",
+            "age_hours": 1.0334282144444444,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "at": "2026-12-28T22:03:39",
+    "stations": {
+      "wuzhou": {
+        "degraded": true,
+        "n_records": 12,
+        "n_filled": 12,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wuzhou 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 12,
+            "n_hours": 12,
+            "n_used": 12,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T21:00",
+            "age_hours": 1.060751281111111,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "bobai": {
+        "degraded": true,
+        "n_records": 12,
+        "n_filled": 12,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 bobai 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 12,
+            "n_hours": 12,
+            "n_used": 12,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T21:00",
+            "age_hours": 1.0608407116666667,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "pingnan": {
+        "degraded": true,
+        "n_records": 12,
+        "n_filled": 12,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 pingnan 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 12,
+            "n_hours": 12,
+            "n_used": 12,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T21:00",
+            "age_hours": 1.0606337330555555,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      },
+      "wanning": {
+        "degraded": true,
+        "n_records": 12,
+        "n_filled": 12,
+        "n_elem_filled": 0,
+        "served_by": [
+          "cma_data"
+        ],
+        "attempts": [
+          {
+            "name": "eia_data",
+            "attempted": true,
+            "ok": false,
+            "n_records": 0,
+            "n_hours": 0,
+            "n_used": 0,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": null,
+            "age_hours": null,
+            "degraded_reason": null,
+            "error": "站点 wanning 页面未解析到任何观测记录（可能页面改版或返回异常页）"
+          },
+          {
+            "name": "cma_data",
+            "attempted": true,
+            "ok": true,
+            "n_records": 12,
+            "n_hours": 12,
+            "n_used": 12,
+            "n_conflict": 0,
+            "n_elem_filled": 0,
+            "latest": "2026-12-28T21:00",
+            "age_hours": 1.0606611541666666,
+            "degraded_reason": null,
+            "error": null
+          }
+        ]
+      }
+    }
+  }
+]

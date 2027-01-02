@@ -1,0 +1,17 @@
+{
+  "n_snapshots": 23537,
+  "merkle_root": "40e7a33f802768791e26dd1129bf6d84a2e4a1b1edb7f7117f938a8f5305764e",
+  "fetched_first": "2026-09-19T21:50:42",
+  "fetched_last": "2026-12-31T10:24:55",
+  "n_without_fetched_at": 4095,
+  "n_hash_mismatch": 0,
+  "n_legacy_hash": 0,
+  "hash_mismatches": [],
+  "n_with_embedded_hash": 19442,
+  "period_label": "2026-12",
+  "generated_at": "2026-12-31 23:00",
+  "window": {
+    "start": "2026-08-01 00:00",
+    "end": "2026-12-31 23:00"
+  }
+}
