@@ -1,7 +1,8 @@
 # 评分口径（单一事实源）
 
-> **当前生产口径：`score_scheme=skill-v18`**（统一信息时刻 + 可加适当损失 +
-> 非平衡面板 + 覆盖内期望效用；内核 `src/weather_eval/score_v18.py`）。生产定义见 **§23**。
+> **当前生产口径：`score_scheme=skill-v19`**（逐题有界损失 + 精确同题配对 +
+> 标准考卷锚 + 等权降水计分；内核 `src/weather_eval/score_v19.py`）。生产定义见 **§24**。
+> §23（skill-v18）及更早章节保留为历史回放口径。
 > 历史回放口径 `skill-v17`（§22）、`skill-v16`（§21）、`skill-v15`（§20）、`skill-v14`（§19）、
 > `skill-v13`（§18）与 `skill-v9`（§14）均在 `KNOWN_SCHEMES` 中保留可回放；
 > §1–§22 仅描述各自历史版本，不是现行定义。
@@ -2311,3 +2312,81 @@ L_m,b    = L_ref[b] · r_{m,b}                  （仅 b∈V_m；否则 None）
   城市吸附、整数温度量化、翻斗雨量计漏测是测量地板，只能披露不能由公式消除。
   MNAR（源因自身短板回避某些题）无法由面板完全消除；分时效榜与覆盖列是主要对照。
   4 站之外的扩展与跨季积累才是压窄区间的根本手段。
+
+---
+
+## 24. skill-v19（当前生产口径）：逐题有界损失 + 精确同题配对 + 标准考卷锚 + 等权降水计分
+
+> **唯一事实源**：本节是现行 `score_scheme=skill-v19` 的文字定义。代码实现
+> `src/weather_eval/score_v19.py`；默认参数 `config.py DEFAULT_EVAL`、用户配置
+> `config/stations.yaml`、`V19Config` 与本节参数表由 `tests/test_scoring_contract.py`
+> 逐项机器对拍。§1–§23 全部是历史回放口径。
+
+### 24.1 核心定义
+
+- **逐题损失**（每道题 0–1 有界）：
+  - 温度：小时 `d_T = min(|F−O|/5°C, 1)`；日 `d_T = ½[min(|Δmax|/5,1)+min(|Δmin|/5,1)]`。
+  - 降水：对 K=1h/3h/6h 累计窗与日 24h，单窗损失
+    `ℓ = 1`（漏报/空报），两边有雨 `|g(F)−g(O)|/(g(F)+g(O))`，两边无雨 0；
+    漏报与量级错位乘 `1/π_{K,b}`、空报乘 `1/(1−π_{K,b})`，π 为观测侧按提前天带
+    在被作答题目键上统计的晴雨比例（每个题目键只计一次，只用实况，不是参数）。
+    小时损失按 0.50/0.30/0.20 加权 1h/3h/6h；日损失用 24h 单窗。
+- **同题配对**：题目键 `q=(站, 目标, 要素, 窗口集, 提前天带, 决策时段 slot)`；
+  slot = `floor(t_info/6h)` 的北京时日内时段。同源同题同 slot 只保留 t_info 最晚
+  的一份作答。每一切片 `(要素, 轨道, 带)` 内：
+  - 自身损失 `D_m = mean d_m(q)`；
+  - 每对源共同题 `C_ij = A_i ∩ A_j`，`y_ij = mean_{C_ij} d_i − mean_{C_ij} d_j`，
+    权重 `n_ij = C_ij` 覆盖的不同北京时日期数；
+  - 加权最小二乘 `min Σ n_ij (a_i − a_j − y_ij)²`（每个连通分量约束 `Σ a = 0`）。
+- **标准考卷锚**：`L_std = Σ_m pw_m (D_m − a_m) / Σ_m pw_m`，`pw_m = Σ_j n_mj`；
+  切片分 `S_m = 100 × clip(1 − (L_std + a_m), 0, 100)`；孤立源用自身损失
+  `100 × clip(1 − D_m, 0, 100)` 且不赋名次。
+- **合成**：提前天权重 `w_b ∝ 0.5^{(b−1)/5}`；`hourly:b = α·T_h + (1−α)·P_h`，
+  `daily:b` 同理，`all:b = wh·hourly:b + wd·daily:b`；主榜 `hourly/daily/all` 是
+  16 个带的加权平均，**未覆盖格记 0 分**；`all = α·temp_score + (1−α)·precip_score`。
+  覆盖分解：`C = Σ_b w_b·1[带 b 被覆盖]`，`A = all / C`，`all = C×A`，
+  `100−all = C(100−A) + (1−C)100`。
+- **不确定性**：7 天自然块 `Exp(1)` 共享权重，B=400，种子 20270101；每次重算
+  块加权后的 D、y、a、L_std 与全部分数；90% 区间、名次区间、与榜首配对差及
+  Holm 校正；梯队按序消除（与当前剩余最优者配对差 90% 区间含 0 即同梯队）。
+- **排序资格门**：切片上与其它源共同题的不同日期数 < 100 或只落在 1 个块里时，
+  该切片只发布自身损失分、不赋名次（`rank_eligible=false`）；主榜仍按可比性排名。
+- **数据契约**：`t_info=ceil_hour(max(issue_iso,fetched_at_bj))`；小时目标
+  `v−60min ≥ t_info` 且 `1 ≤ lead_h ≤ 384`；日目标 `D−date(t_info) ∈ 1..16`；
+  日值观测与小时聚合回退都要求 ≥20 个有效小时；最美天气 `zmtq_v1` 小时降水已恢复评测（继续观察接口口径）；
+  `msn_v1` 小时降水是 mm；风乌 6h 累计均摊低于 0.1mm 视为无雨。
+- **不新增榜单**：仍为 51 张榜（3 主榜 + 48 分时效榜）与走势图；不设免费基线、
+  气候参照、锚定组或共同评测窗口。
+
+### 24.2 参数表（`V19Config` ↔ `DEFAULT_EVAL` ↔ `stations.yaml` ↔ 本节）
+
+<!-- V19_PARAMS_TABLE_START -->
+| 配置键 | V19Config 字段 | 默认值 | 性质 | 说明 |
+| --- | --- | ---: | --- | --- |
+| `score_v19_main_leads` | `main_leads` | 16 | 口径 | 主榜提前天带数 1..16 |
+| `score_v19_lead_half_life_days` | `lead_half_life_days` | 5.0 | 价值 | 提前天权重半衰期 `w_b ∝ 0.5^{(b−1)/5}` |
+| `score_v19_alpha_temp` | `alpha_temp` | 0.50 | 价值 | 温度占综合分权重（1:1） |
+| `score_v19_daily_track_weight` | `daily_track_weight` | 1.00 | 价值 | 日轨相对小时轨权重（1:1） |
+| `score_v19_temp_cap_c` | `temp_cap_c` | 5.0 | 价值 | 温度截断容差（°C） |
+| `score_v19_slot_hours` | `slot_hours` | 6 | 口径 | 决策时段长度（小时） |
+| `score_v19_lead_max_hours` | `lead_max_hours` | 384 | 口径 | 小时样本最大提前量 |
+| `score_v19_daily_min_hours` | `daily_min_hours` | 20 | 数据契约 | 日值有效小时门槛 |
+| `score_v19_daily_api_mode_min_share` | `daily_api_mode_min_share` | 0.80 | 数据契约 | 原生日块启用阈值 |
+| `score_v19_min_pair_days` | `min_pair_days` | 100 | 技术 | 切片排序资格门（共同题日期数） |
+| `score_v19_min_pair_blocks` | `min_pair_blocks` | 2 | 技术 | 切片排序资格门（块数） |
+| `score_v19_bootstrap_runs` | `bootstrap_runs` | 400 | 统计 | 自助次数 |
+| `score_v19_bootstrap_seed` | `bootstrap_seed` | 20270101 | 统计 | 固定随机种子 |
+| `score_v19_ci_level` | `ci_level` | 0.90 | 统计 | 区间水平 |
+| `score_v19_ci_wide_threshold` | `ci_wide_threshold` | 20.0 | 展示 | 区间过宽标记阈值（分） |
+| `score_v19_short_sample_days` | `short_sample_days` | 30 | 展示 | 「样本少」标记阈值（天） |
+<!-- V19_PARAMS_TABLE_END -->
+
+非标量价值/口径参数在配置中登记并由契约测试核对：
+`score_v19_precip_window_weights = [[1,0.50],[3,0.30],[6,0.20]]`，
+`score_v19_precip_thresholds = [[0.1,1,2.5,8,16],[0.1,3,7,15,30],[0.1,4,13,25,50],[0.1,10,25,50,100]]`。
+
+### 24.3 验证
+
+性质测试见 `tests/test_skill_v19.py`：完美预报 100、永远无雨/永远有雨 0 分、
+抗投机、留一池稳定、恒等式与覆盖分解、可复现、无未来信息、一题一答、封存窗、
+zmtq 停用、配对对称、51 榜契约、稀疏切片、按带等权常数与 bootstrap 非退化。

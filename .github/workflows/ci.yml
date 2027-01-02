@@ -82,7 +82,7 @@ jobs:
         run: |
           BASE="${{ github.event.pull_request.base.sha }}"
           if git diff --name-only "$BASE"...HEAD \
-              | grep -qE '(^|/)(src/weather_eval/(evaluate|stats|graded|score_v18)\.py|config/stations\.yaml|tests/baseline/|scripts/calibrate_)'; then
+              | grep -qE '(^|/)(src/weather_eval/(evaluate|stats|graded|score_v18|score_v19)\.py|config/stations\.yaml|tests/baseline/|scripts/calibrate_)'; then
             echo "评分/口径路径有变更"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else

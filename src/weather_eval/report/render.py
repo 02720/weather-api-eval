@@ -46,7 +46,7 @@ from ..evaluate import (_DAILY_TEMP_RECON_KEYS, PRECIP_SCORE_PARTS,
                         TEMP_SKILL_PARTS,
                         apply_score_scheme, daily_temp_score,
                         display_dim_score, is_v9_family, is_v13_family,
-                        is_v17_family, is_v18_family, is_unified_family,
+                        is_v17_family, is_v18_family, is_v19_family, is_unified_family,
                         score_map_text,
                         score_params_lock)
 from ..timeutil import now_beijing
@@ -1005,6 +1005,7 @@ def render_report_html(report_data: dict, title: str | None = None,
     _skill_scheme = _scheme in SKILL_SCHEMES
     _v9_family = is_v9_family(_scheme)
     _v18_family = is_v18_family(_scheme)
+    _v19_family = is_v19_family(_scheme)
     _v17_family = is_v17_family(_scheme)
     _v16_family = is_unified_family(_scheme)
     _v13_family = is_v13_family(_scheme) or _v16_family
@@ -1018,6 +1019,7 @@ def render_report_html(report_data: dict, title: str | None = None,
         v16_family=_v16_family,
         v17_family=_v17_family,
         v18_family=_v18_family,
+        v19_family=_v19_family,
         diag=diag,
         anchors=anchors,
         heavy_view=heavy_view,

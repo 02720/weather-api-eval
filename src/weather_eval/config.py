@@ -12,9 +12,37 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "stations
 
 # 评估默认参数（可被 stations.yaml 的 eval 段覆盖）
 DEFAULT_EVAL = {
-    "score_scheme": "skill-v18",      # 评分口径唯一生产缺省（2027-01 skill-v18）。
-                                       # v17：物理时效带 + 反重复计票 + 守恒多尺度降水 +
-                                       # 锚定组逐锚换算；v16/v15/v14/v13/v9 保留供历史回放。
+    "score_scheme": "skill-v19",      # 评分口径唯一生产缺省（2027-01 skill-v19）。
+                                       # v18/v17/v16/v15/v14/v13/v9 保留供历史回放。
+    # ---- skill-v19（2027-01）逐题有界损失 + 同题配对 + 标准考卷锚 ----
+    # 温度 min(|Δ|/5°C,1)；降水等权漏报率+空报率（按带观测常数）；同题配对最小二乘
+    # 相对损失 + 与配对同权重的标准考卷锚；主榜 16 带固定权重平均，未覆盖格记 0。
+    # 价值参数（改任一项 = 口径变更）：
+    "score_v19_main_leads": 16,
+    "score_v19_lead_half_life_days": 5.0,
+    "score_v19_alpha_temp": 0.50,
+    "score_v19_daily_track_weight": 1.00,
+    "score_v19_temp_cap_c": 5.0,
+    "score_v19_precip_window_weights": [[1, 0.50], [3, 0.30], [6, 0.20]],
+    "score_v19_precip_thresholds": [
+        [0.1, 1.0, 2.5, 8.0, 16.0],
+        [0.1, 3.0, 7.0, 15.0, 30.0],
+        [0.1, 4.0, 13.0, 25.0, 50.0],
+        [0.1, 10.0, 25.0, 50.0, 100.0],
+    ],
+    # 口径/数据契约/技术/统计参数：
+    "score_v19_slot_hours": 6,
+    "score_v19_lead_max_hours": 384,
+    "score_v19_daily_min_hours": 20,
+    "score_v19_daily_api_mode_min_share": 0.80,
+    "score_v19_min_pair_days": 100,
+    "score_v19_min_pair_blocks": 2,
+    "score_v19_bootstrap_runs": 400,
+    "score_v19_bootstrap_seed": 20270101,
+    "score_v19_ci_level": 0.90,
+    "score_v19_ci_wide_threshold": 20.0,
+    "score_v19_short_sample_days": 30,
+    # ---- skill-v18（2027-01，历史回放）统一 t_info + 可加适当损失 + 非平衡面板 ----
     # ---- skill-v18（2027-01）统一 t_info + 可加适当损失 + 非平衡面板 ----
     # 温度 MAE；降水 1h/3h/6h 守恒 MS-SPois（a=0.5 mm/h）与日 SPois（a=5 mm/d）；
     # 源效应与格难度在 (站×7天块×时效带) 面板上联合估计；主榜为覆盖内期望效用。

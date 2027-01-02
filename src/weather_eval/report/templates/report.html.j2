@@ -1,6 +1,7 @@
+{% set v19m = (report.meta.get('score_v19') if v19_family else None) or {} %}
 {% set v18m = (report.meta.get('score_v18') if v18_family else None) or {} %}
-{% set v16m = (report.meta.get('score_v17') if v17_family else None) or (report.meta.get('score_v16') if not v18_family else None) or {} %}
-{% set scheme_label = 'skill-v18' if v18_family else ('skill-v17' if v17_family else 'skill-v16') %}
+{% set v16m = (report.meta.get('score_v17') if v17_family else None) or (report.meta.get('score_v16') if (not v18_family and not v19_family) else None) or {} %}
+{% set scheme_label = 'skill-v19' if v19_family else ('skill-v18' if v18_family else ('skill-v17' if v17_family else 'skill-v16')) %}
 <!DOCTYPE html>
 {# ============================================================================
   天气预报准确度检验报告（2026-09 第一性原理重构）
@@ -630,7 +631,7 @@
           <span><span class="lab">{% if v16_family %}温度分{% elif not v9_family %}温度贡献{% else %}温度{% endif %}</span><b>{{ num(champ.temp_score) }}</b></span>
           <span><span class="lab">{% if v16_family %}降水分{% elif not v9_family %}降水贡献{% else %}降水{% endif %}</span><b>{{ num(champ.precip_score) }}</b>{% if (v9_family) and champ.precip_score is none %}<span class="mid" title="本期降水证据份额不足，按“无证据”处理，不发布数值">· 无证据</span>{% endif %}</span>
           <span><span class="lab">±2°C 准确率</span><b>{{ pct(champ.acc2) }}</b></span>
-          <span><span class="lab" title="{% if v18_family %}小时轨与日轨晴雨 TS 的行内均值，仅作诊断参考（v18 入分用连续 SPois 损失，见下方说明）{% elif v16_family %}小时轨与日轨晴雨 TS 的行内均值，仅作诊断参考（入分用的是多阈值邻域 MCC 与湿域 CCC，见下方说明）{% else %}小时晴雨与日累计晴雨两轨拼接后、经难度对齐的行效应{% endif %}">晴雨 TS（{% if v16_family %}两轨均值{% else %}两轨对齐{% endif %}）</span><b>{{ num(champ.ts, 2) }}</b></span>
+          <span><span class="lab" title="{% if v19_family %}小时轨与日轨晴雨 TS 的行内均值，仅作诊断参考（v19 入分用等权漏报率+空报率与逐题有界损失，见下方说明）{% elif v18_family %}小时轨与日轨晴雨 TS 的行内均值，仅作诊断参考（v18 入分用连续 SPois 损失，见下方说明）{% elif v16_family %}小时轨与日轨晴雨 TS 的行内均值，仅作诊断参考（入分用的是多阈值邻域 MCC 与湿域 CCC，见下方说明）{% else %}小时晴雨与日累计晴雨两轨拼接后、经难度对齐的行效应{% endif %}">晴雨 TS（{% if v16_family %}两轨均值{% else %}两轨对齐{% endif %}）</span><b>{{ num(champ.ts, 2) }}</b></span>
           {% if champ.lead_days %}<span><span class="lab">覆盖预报至</span><b>提前 {{ champ.lead_days }} 天</b></span>{% endif %}
         </div>
         <div class="champ-honest">
@@ -716,6 +717,7 @@
         {% if ns.fallback %}<div class="champ-ci">提前 1 天（小时口径）得分 · 数据积累中</div>
         {% elif report.meta.get('score_scheme') in ['skill-v3', 'skill-v4'] %}<div class="champ-ci">难度对齐技能分 · 50=气候平均 · 100=完美</div>
         {% elif v9_family %}<div class="champ-ci">proper-loss 绝对综合分 · 50=打平起报时刻参照 · 100=完美 · CI 为按 7 天块重采样的 90% 区间</div>
+        {% elif v19_family %}<div class="champ-ci">综合分（skill-v19）· 100=每道题零损失 · 0=毫无识别能力（永远无雨/永远有雨同得 0 分）· 同题精确配对 + 标准考卷锚 · 主榜=16 个提前天带固定权重平均（没报的带记 0 分）· 梯队=按序消除统计不可分辨集 · 全榜 90% 配对区间</div>
         {% elif v18_family %}<div class="champ-ci">综合分（skill-v18）· 100=完美 · 50=等效损失等于尺度 τ 的效用中点（不是无技巧/气候基准）· t_info 对齐 + 可加适当损失 + 同台难度面板 · 主榜=覆盖内期望效用（缺失带不外推、不填值）· 档位=统计不可分辨集 · 全榜 90% 配对区间</div>
         {% elif v13_family %}<div class="champ-ci">{% if v16m %}Q 综合分（{{ scheme_label }}）· 100=完美 · 降水 50=无技巧平衡点（恒晴/恒雨/随机同为 50）· 温度走零参照绝对效用刻度 · 零气候/免费基线、无硬截断 · 主榜=未来 1~16 天全时效衰减加权 · 档位=统计不可分辨集合 · 全榜 90% 配对区间{% elif report.meta.get('score_v15') %}Q 综合分 · 50=打平无技巧参照（温度=因果参照；降水=永远报干）· 100=完美 · 按实际覆盖格加权（不设固定考卷）· 档位=统计上不可分辨的集合 · CI 为按 7 天块重采样的 90% 区间{% else %}Q 综合实力分 · 50=打平参照链（气候态/持续性/气候概率中更强的那个）· 100=完美 · 覆盖只进实用下界 Q_lb、不乘进实力 · 档位=统计上不可分辨的集合 · CI 为按 7 天块重采样的 90% 区间{% endif %}</div>
         {% elif false %}<div class="champ-ci">AFS 同台实力分 · 50=打平气候态 · 100=完美 · 缺报/短时效按气候态计入 · 晚接入已桥接校正 · CI 为按 7 天块重采样的 90% 区间</div>
@@ -749,12 +751,13 @@
       完美=100、半效用/无信息=50、没有交付=0；缺报按 0 效用计入，所以覆盖少自然拉低分数，
       而不是被当作“没考”。不对比任何免费基线，也不存在负分。{% elif false %}「PQS」把温度与降水放在同一把绝对尺上：
       温度看相对免费 CLIPER 基线消解了多少误差，降水看严格有界的列联表效用（0 = 与永远报晴等价），
-      n-加权先累加、最后作比；覆盖不进分，另发 PQS_full。{% elif v18_family %}「综合分」是唯一权威分数（skill-v18，一榜一分）：温度用逐样本绝对误差 MAE，降水用严格适当的多尺度移位泊松偏差（MS-SPois）；两者各自与同台其他源在「站 × 7 天块 × 时效带」的<b>非平衡面板</b>上联合估计题目难度与源实力，题目难度只在同题比较里被扣掉，不产生任何预报值、不设锚定组/气候基准/免费基线。主榜为<b>覆盖内期望效用</b>：源只在自己实际报到的时效带上按冻结时效权重求加权平均，缺失带<b>不外推、不填 0/50</b>，覆盖与最远时效如实单列。100 = 理论零误差；50 = 等效损失等于尺度 τ 的效用中点（<b>不是</b>气候基准或无技巧）。分时效榜与走势图直接读取同一内核的逐时效分；全部 51 张榜共享同一组 7 天块/日两级贝叶斯重采样。
+      n-加权先累加、最后作比；覆盖不进分，另发 PQS_full。{% elif v19_family %}「综合分」是唯一权威分数（skill-v19，一榜一分）：每道题先算 0～1 的逐题损失——温度 = min(|误差|/5°C, 1)，降水 = 等权「漏报率 + 空报率 + 等级错位」（按观测侧提前天带常数归一，永远报无雨、永远报有雨都是 0 分）。同题精确配对（题目键带 6 小时决策时段）消除题目难度，再用与配对同权重的标准考卷锚钉回绝对刻度：<code>分数 = 100×(1−标准考卷期望损失)</code>，100 = 每道题零损失，0 = 毫无识别能力。主榜是 16 个提前天带分数按半衰期 5 天的固定权重平均，<b>没报的带记 0 分</b>；同一行给出 <code>覆盖 C × 覆盖内准确度 A</code> 分解，一眼分辨「没报」与「报得不准」。不设共同窗口、全部合法封存数据入评；不设免费基线、气候参照、锚定组；全部 51 张榜共享同一组 7 天块重采样。
+      {% elif v18_family %}「综合分」是唯一权威分数（skill-v18，一榜一分）：温度用逐样本绝对误差 MAE，降水用严格适当的多尺度移位泊松偏差（MS-SPois）；两者各自与同台其他源在「站 × 7 天块 × 时效带」的<b>非平衡面板</b>上联合估计题目难度与源实力，题目难度只在同题比较里被扣掉，不产生任何预报值、不设锚定组/气候基准/免费基线。主榜为<b>覆盖内期望效用</b>：源只在自己实际报到的时效带上按冻结时效权重求加权平均，缺失带<b>不外推、不填 0/50</b>，覆盖与最远时效如实单列。100 = 理论零误差；50 = 等效损失等于尺度 τ 的效用中点（<b>不是</b>气候基准或无技巧）。分时效榜与走势图直接读取同一内核的逐时效分；全部 51 张榜共享同一组 7 天块/日两级贝叶斯重采样。
       {% elif v16m %}「综合分」是唯一权威分数（{{ scheme_label }}）：温度分与降水分各占一半（α=50%），<b>100 = 完美</b>；<b>降水分 50 = 无技巧平衡点</b>（恒报晴、恒报雨、恒报毛毛雨或纯随机都得 50 分），<b>温度分走纯绝对效用刻度</b>（50 是效用中点、温差为 0 得 100，不参照任何气候态或持续预报）。全链路不设气候基准或免费基线，不做硬截断或展示层拉伸。小时雨预报允许前后 {{ (v16m or {}).get('hourly_radius', 3) }} 小时的雨时容差；主榜考未来 1~{{ (v16m or {}).get('main_leads', 16) }} 天并按时效加权，分时效榜与得分走势是同一套逐时效分数。{% elif report.meta.get('score_v15') %}「综合分」是唯一权威分数（skill-v15）：温度与降水两维各以 50 分锚定打平无技巧参照、100 分锚定完美；
       降水全谱纳入 ≥0.1mm 的每一场雨，并用时间容差（0.5^|δ|，±3h）给错位预报部分命中并直接计入综合分；只在各源实际覆盖的格子上加权平均，覆盖仅列示、不作排名门槛。日榜/小时榜/分时效为同一综合分的视图。{% else %}「综合分」由温度 {{ score_temp_parts|length }} 项 + 降水 {{ score_precip_parts|length }} 项指标加权而成，先把每一档提前量的
       难度统一扣掉再比——能报 3 天的和能报 15 天的同榜也公平。{% endif %}
       {% if report.meta.get('score_scheme') in ['skill-v3', 'skill-v4'] %}<b>50 = 与过去 {{ report.meta.get('score_ref_window_days') or 15 }} 天平滑气候平均一样（无技巧），100 = 完美；低于 50 = 比气候平均差。</b>{% endif %}
-      {% if v13_family %}{% set _sc13 = (lb_all | selectattr('score') | map(attribute='score') | list) %}{% if v18_family %}<b>总榜这一列是「综合分（skill-v18，一榜一分）」：<code>score = α·temp_score + (1−α)·precip_score</code>（α={{ '%.0f%%'|format((v18m or {}).get('alpha', 0.5) * 100) }}）。温度维用逐样本绝对误差 MAE（日轨为日最高/最低 MAE 均值）；降水维用严格适当的多尺度移位泊松偏差（小时 1h/3h/6h 守恒窗 + 日 24h）。两维各自在「站 × 7 天块 × 时效带」<b>非平衡面板</b>上估计题目难度与源效应；主榜为<b>覆盖内期望效用</b>（源只在自身实际覆盖时效上按冻结时效权重求加权平均，缺失时效不产生数值、不填 0/50），<code>Q = 100/(1+L/τ)</code>，<b>100=理论零误差，50=等效损失等于尺度 τ 的效用中点（不是无技巧/气候基准）</b>。分时效榜与 §02 走势直接读取同一内核逐时效分，逐位相等；全部 51 张榜共享同一组 7 天块/日两级贝叶斯重采样。诊断列（RMSE/ETS/POD/FAR/TSS 等）独立披露、不入分。{% elif v16m %}<b>总榜这一列是「Q 综合分（{{ scheme_label }}，一榜一分）」：<code>Q = α·Q_T + (1−α)·Q_P</code>（α={{ '%.0f%%'|format((v16m or {}).get('alpha', 0.5) * 100) }}）。
+      {% if v13_family %}{% set _sc13 = (lb_all | selectattr('score') | map(attribute='score') | list) %}{% if v19_family %}<b>总榜这一列是「综合分（skill-v19，一榜一分）」：<code>score = α·temp_score + (1−α)·precip_score</code>（α={{ '%.0f%%'|format((v19m or {}).get('alpha', 0.5) * 100) }}）。温度逐题损失 <code>min(|F−O|/5°C,1)</code>（日轨为日最高/最低均值）；降水逐题损失为等权漏报率+空报率（1h/3h/6h 窗 + 日 24h，按带观测常数归一，永远无雨/永远有雨均 0 分）。同题精确配对求相对损失 <code>a_m</code>，再用与配对同权重的标准考卷锚 <code>L_std</code> 钉回绝对刻度：<code>S_m = 100×clip(1−(L_std+a_m),0,100)</code>；<b>100=每道题零损失，0=毫无识别能力</b>。主榜为 16 个提前天带固定权重平均，未覆盖格记 0 分，并给出 <code>all = C×A</code>、<code>100−all = C(100−A)+(1−C)100</code> 分解。分时效榜与 §02 走势逐位相等；全部 51 张榜共享同一组 7 天块共享权重 bootstrap。诊断列独立披露、不入分。{% elif v18_family %}<b>总榜这一列是「综合分（skill-v18，一榜一分）」：<code>score = α·temp_score + (1−α)·precip_score</code>（α={{ '%.0f%%'|format((v18m or {}).get('alpha', 0.5) * 100) }}）。温度维用逐样本绝对误差 MAE（日轨为日最高/最低 MAE 均值）；降水维用严格适当的多尺度移位泊松偏差（小时 1h/3h/6h 守恒窗 + 日 24h）。两维各自在「站 × 7 天块 × 时效带」<b>非平衡面板</b>上估计题目难度与源效应；主榜为<b>覆盖内期望效用</b>（源只在自身实际覆盖时效上按冻结时效权重求加权平均，缺失时效不产生数值、不填 0/50），<code>Q = 100/(1+L/τ)</code>，<b>100=理论零误差，50=等效损失等于尺度 τ 的效用中点（不是无技巧/气候基准）</b>。分时效榜与 §02 走势直接读取同一内核逐时效分，逐位相等；全部 51 张榜共享同一组 7 天块/日两级贝叶斯重采样。诊断列（RMSE/ETS/POD/FAR/TSS 等）独立披露、不入分。{% elif v16m %}<b>总榜这一列是「Q 综合分（{{ scheme_label }}，一榜一分）」：<code>Q = α·Q_T + (1−α)·Q_P</code>（α={{ '%.0f%%'|format((v16m or {}).get('alpha', 0.5) * 100) }}）。
       <b>温度分</b> = 一半「±2°C 达标率」+ 一半「平滑温差得分」（每个时刻按 <code>100/(1+(|温差|/2°C)²)</code> 计分后跨时段平均；温差 0°C 两项都满分 = 100，越接近 0 误差分越高，无气候参照、永不截到 0），日榜取日最高/日最低两项温度的均值。
       <b>降水分</b> = <code>{{ '%.0f%%'|format(((v16m or {}).get('beta_occ', 0.7)) * 100) }}</code> 晴雨与等级判别分 + 其余雨量吻合分：判别分用<b>多阈值 MCC</b>（≥0.1mm 全谱阶梯阈值，小时轨 <code>0.1/0.5/1/2.5/8/16</code> mm/h 做 ±{{ (v16m or {}).get('hourly_radius', 3) }}h 对称邻域膨胀给时间容差，日轨 <code>0.1/1/10/25/50/100</code> mm 严格按天对齐；MCC 自动扣除瞎蒙命中，恒报晴、恒报雨、纯随机都是 0 → 映射 50 分，多报毛毛雨/假暴雨会被空报惩罚）；阈值权重 = 公众影响权重 × 观测独立事件证据因子（<code>E≥30</code> 才入分，稀有档自动降权）。雨量吻合分用<b>观测湿域（实际有雨时）雨量对数 <code>ln(1+R)</code> 的林氏一致性相关系数 CCC</b>，同样 50 = 无技巧、100 = 完美。
       判别分与雨量分各自经光滑有界曲线 <code>50+50·tanh(κs)/tanh(κ)</code>（κ={{ (v16m or {}).get('tanh_scale', 1.0) }}）映射到 0~100，严格单调、无硬截断。<b>主榜 = 未来 1~{{ (v16m or {}).get('main_leads', 16) }} 天各时效综合分按半衰期 {{ (v16m or {}).get('lead_half_life_days', 5.0) }} 天的指数权重平均</b>（近重远轻）；<b>分时效榜与 §02 走势曲线直接取同一内核的各时效分，逐位相等</b>。
@@ -823,7 +826,7 @@
         {% if nsk.get('hourly') %}小时 {{ nsk.get('hourly')|join('、') }}{% endif %}
         {% if nsk.get('hourly') and nsk.get('daily') %}；{% endif %}
         {% if nsk.get('daily') %}日 {{ nsk.get('daily')|join('、') }}{% endif %}。
-        {% if v18_family %}skill-v18 中 50 分是“等效损失等于尺度 τ 的效用中点”，不是无技巧/气候基准；这里只是提示该档降水整体差距小，请看单家相对位置与 90% 区间，不要过度解读名次。{% elif v16m %}{{ scheme_label }} 中 50 分就是“无技巧平衡点”（恒报晴/恒报雨/随机同为 50）：贴近 50 说明这些时效各家平均技巧已很弱，请看单家相对位置与 90% 区间，不要过度解读名次。{% elif false %}这些桶的降水证据权重为 0（不参与综合分），页面不把它们折算成 50。{% else %}这些桶的降水分约在 50 附近，含义是“没有证据”，不是“表现中等”。{% endif %}</span>{% endif %}
+        {% if v19_family %}skill-v19 中 0 分 = 对下不下雨毫无识别能力（永远无雨/永远有雨同得 0 分），100 分 = 每道题零损失；这里只是提示该档降水整体差距小，请看单家相对位置与 90% 区间，不要过度解读名次。{% elif v18_family %}skill-v18 中 50 分是“等效损失等于尺度 τ 的效用中点”，不是无技巧/气候基准；这里只是提示该档降水整体差距小，请看单家相对位置与 90% 区间，不要过度解读名次。{% elif v16m %}{{ scheme_label }} 中 50 分就是“无技巧平衡点”（恒报晴/恒报雨/随机同为 50）：贴近 50 说明这些时效各家平均技巧已很弱，请看单家相对位置与 90% 区间，不要过度解读名次。{% elif false %}这些桶的降水证据权重为 0（不参与综合分），页面不把它们折算成 50。{% else %}这些桶的降水分约在 50 附近，含义是“没有证据”，不是“表现中等”。{% endif %}</span>{% endif %}
       <b>指标页签即排序口径</b>：
       「🌡️ 温度」「🌧️ 降水」展开该维的全部分数与指标，并改按该维分数排序（总综合分只在「概览」显示）；
       {% if v16m %}只有一个综合分 <code>score</code>：小时榜、日榜、分时效榜与走势图都是<b>同一个计分内核</b>的视图（主榜是 1~16 天按时效权重的汇总（按各源实际覆盖时效归一），分时效榜是单天取值，走势图把这些单天取值连线），不再存在两套公式或展示增益；覆盖列如实展示该源实际覆盖到的时效范围。{% elif report.meta.get('score_v15') %}只有一个综合分 <code>score</code>：日榜/小时榜/分时效是同一口径下的视图与筛选（不是第二套分数）；降水晴雨价值分中的时间容差权重为 0.7，已计入综合分。{% else %}页签在<b>所有榜单</b>下可用——总榜的单项与综合分同一批格子、同一套难度对齐，分时效榜则是该档的原始口径。{% endif %}
@@ -845,9 +848,9 @@
         <thead><tr>
           <th class="c-rk">#</th>
           <th class="l c-name">预报源</th>
-          <th class="ov-only" data-key="score" data-type="num" data-dir="desc"{% if v13_family %}{% if v18_family %} title="综合分（skill-v18）：温度 MAE + 降水多尺度 MS-SPois 在非平衡面板扣掉题目难度后的覆盖内期望效用；100=理论零误差，50=等效损失等于 τ 的效用中点（不是无技巧/气候基准）；主榜不补缺失时效"{% elif v16m %} title="Q 综合分（{{ scheme_label }}）：温度效用分与降水判别/雨量分各半；100=完美（降水分 50=无技巧平衡点，温度分为零参照效用中点）；主榜为 1~16 天全时效衰减加权，按各源实际覆盖时效计算；凡综合分有效即正常排名，不设覆盖门槛"{% elif report.meta.get('score_v15') %} title="Q 综合分（skill-v15）：50=打平无技巧参照（温度=因果参照；降水=永远报干）、100=完美；按实际覆盖格加权，无固定考卷"{% else %} title="Q 综合实力分：50=打平参照链、100=完美、0=相对损失≥2倍；覆盖只进 Q_lb"{% endif %}{% elif false %} title="AFS 同台实力分：50=打平气候态、100=完美、0=最差；缺报/短时效按 50 计入；覆盖 C 单独列"{% elif false %} title="CFU 综合效用分：100=完美、50=半效用/无信息、0=没有交付；无免费基线、无负分"{% elif false %} title="PQS 综合技能分：0=温度打平 CLIPER / 降水永远报晴；负分照发，不裁剪"{% endif %}>{% if v13_family %}Q 综合分{% elif false %}AFS 综合分{% elif false %}CFU 综合分{% elif false %}PQS 综合分{% else %}综合分{% endif %}<span class="ind">▼</span></th>
-          <th class="sh-temp h-temp" data-key="temp" data-type="num"{% if v13_family %}{% if v18_family %} title="温度分（skill-v18）：逐样本绝对误差 MAE（日轨为日最高/最低 MAE 均值）；同台面板扣难度后 100/(1+L/5.0°C)"{% elif v16m %} title="温度分（{{ scheme_label }}）：50% ±2°C 达标率 + 50% 平滑温差得分（100/(1+(误差/2°C)²)）；100=全对，无气候参照、无硬截断"{% elif report.meta.get('score_v15') %} title="温度分（skill-v15）：50=打平诚实因果参照（逐块×时效扣除天气难度）、100=完美；1 分=观测侧误差削减率的 1 个百分点"{% else %} title="温度分：50=打平温度参照链（气候态/持续性中更强那个，逐时效一个标量）；100=完美"{% endif %}{% elif false %} title="温度 AFS：50=打平气候态 MSE、100=完美；覆盖内温度技能见 A_covered"{% elif false %} title="CFU 温度分：100·U_T，U_T=1/(1+(RMSE/σ_T)²)；100=零误差、50=误差 2°C、0=误差趋于无穷"{% elif false %} title="PQS_T：100·(1−E_T)，E_T=Σω·n·(MSE/τ²)/Σω·n；0=打平冻结 CLIPER 基线、100=完美、负分=不如基线"{% elif v9_family %} title="v9 温度分：50+50·SS_T；50=打平起报时刻气候参照、100=完美；—=本期温度证据不足"{% elif false %} title="绝对综合分的温度贡献：50+α×(T−50)，T 的 50=气候参照、100=完美；50 表示该维打平参照，不是同台平均"{% elif false %} title="R 的温度贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期温度证据不足"{% elif false %} title="名次分的温度贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if false %}温度分{% elif not v9_family and not true %}温度贡献{% else %}温度分{% endif %}<span class="ind"></span></th>
-          <th class="sh-rain h-rain" data-key="precip" data-type="num"{% if v13_family %}{% if v18_family %} title="降水分（skill-v18）：小时 1h/3h/6h 守恒窗 MS-SPois（a=0.5）与日 SPois（a=5），同台面板扣难度后 100/(1+L/τ)"{% elif v16m %} title="降水分（{{ scheme_label }}）：0.7×多阈值邻域 MCC 晴雨判别分（小时 ±3h 容差、日严格对齐）+ 0.3×湿域 ln(1+R) 的 CCC 雨量吻合分；50=无技巧（恒晴/恒雨/随机同分）、100=完美"{% elif report.meta.get('score_v15') %} title="降水分（skill-v15）：50=永远报干（无技巧）、100=完美；含 ≥0.1mm 全谱阈值晴雨价值分（成本-损失 κ'=1/3 + 时间容差）+ 湿域对数雨量技能"{% else %} title="降水分：50=与气候概率一样好；含晴雨多阈值 Brier 技能 + 雨量量级技能"{% endif %}{% elif false %} title="降水 AFS：50=打平气候态/朴素基线；含晴雨类平衡决策分、频率偏差护栏、证据加权阈值与雨量量级技能"{% elif false %} title="CFU 降水分：平衡有雨/无雨后的效用；100=全对、50=恒晴/恒雨/无信息、0=完全反着报"{% elif false %} title="PQS_P=100·Σω_k·(h−fa)/(h+mi+fa)/Σω_k；0=与永远报晴等价，正=抓到真实降水，负=空报多于命中"{% elif v9_family %} title="v9 降水分：50+50·SS_P；50=打平起报时刻降水气候参照、100=完美；—=本期降水证据不足"{% elif false %} title="绝对综合分的降水贡献：50+(1−α)×(P−50)，P 的 50=气候参照、100=完美；—=本期降水证据不足"{% elif false %} title="R 的降水贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期降水证据不足；绝对降水技能分见 §02"{% elif false %} title="名次分的降水贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if false %}降水分{% elif not v9_family and not true %}降水贡献{% else %}降水分{% endif %}<span class="ind"></span></th>
+          <th class="ov-only" data-key="score" data-type="num" data-dir="desc"{% if v13_family %}{% if v19_family %} title="综合分（skill-v19）：逐题有界损失（温度 min(|Δ|/5°C,1)；降水等权漏报率+空报率）+ 同题配对 + 标准考卷锚；100=每道题零损失，0=毫无识别能力（恒定降水预报得 0 分）；主榜 16 带固定权重平均，未覆盖格记 0 分"{% elif v18_family %} title="综合分（skill-v18）：温度 MAE + 降水多尺度 MS-SPois 在非平衡面板扣掉题目难度后的覆盖内期望效用；100=理论零误差，50=等效损失等于 τ 的效用中点（不是无技巧/气候基准）；主榜不补缺失时效"{% elif v16m %} title="Q 综合分（{{ scheme_label }}）：温度效用分与降水判别/雨量分各半；100=完美（降水分 50=无技巧平衡点，温度分为零参照效用中点）；主榜为 1~16 天全时效衰减加权，按各源实际覆盖时效计算；凡综合分有效即正常排名，不设覆盖门槛"{% elif report.meta.get('score_v15') %} title="Q 综合分（skill-v15）：50=打平无技巧参照（温度=因果参照；降水=永远报干）、100=完美；按实际覆盖格加权，无固定考卷"{% else %} title="Q 综合实力分：50=打平参照链、100=完美、0=相对损失≥2倍；覆盖只进 Q_lb"{% endif %}{% elif false %} title="AFS 同台实力分：50=打平气候态、100=完美、0=最差；缺报/短时效按 50 计入；覆盖 C 单独列"{% elif false %} title="CFU 综合效用分：100=完美、50=半效用/无信息、0=没有交付；无免费基线、无负分"{% elif false %} title="PQS 综合技能分：0=温度打平 CLIPER / 降水永远报晴；负分照发，不裁剪"{% endif %}>{% if v13_family %}Q 综合分{% elif false %}AFS 综合分{% elif false %}CFU 综合分{% elif false %}PQS 综合分{% else %}综合分{% endif %}<span class="ind">▼</span></th>
+          <th class="sh-temp h-temp" data-key="temp" data-type="num"{% if v13_family %}{% if v19_family %} title="温度分（skill-v19）：逐题有界损失 min(|误差|/5°C,1)（日轨为日最高/最低均值）；同题配对 + 标准考卷锚，100=每道题零损失，1 分 ≈ 0.05°C"{% elif v18_family %} title="温度分（skill-v18）：逐样本绝对误差 MAE（日轨为日最高/最低 MAE 均值）；同台面板扣难度后 100/(1+L/5.0°C)"{% elif v16m %} title="温度分（{{ scheme_label }}）：50% ±2°C 达标率 + 50% 平滑温差得分（100/(1+(误差/2°C)²)）；100=全对，无气候参照、无硬截断"{% elif report.meta.get('score_v15') %} title="温度分（skill-v15）：50=打平诚实因果参照（逐块×时效扣除天气难度）、100=完美；1 分=观测侧误差削减率的 1 个百分点"{% else %} title="温度分：50=打平温度参照链（气候态/持续性中更强那个，逐时效一个标量）；100=完美"{% endif %}{% elif false %} title="温度 AFS：50=打平气候态 MSE、100=完美；覆盖内温度技能见 A_covered"{% elif false %} title="CFU 温度分：100·U_T，U_T=1/(1+(RMSE/σ_T)²)；100=零误差、50=误差 2°C、0=误差趋于无穷"{% elif false %} title="PQS_T：100·(1−E_T)，E_T=Σω·n·(MSE/τ²)/Σω·n；0=打平冻结 CLIPER 基线、100=完美、负分=不如基线"{% elif v9_family %} title="v9 温度分：50+50·SS_T；50=打平起报时刻气候参照、100=完美；—=本期温度证据不足"{% elif false %} title="绝对综合分的温度贡献：50+α×(T−50)，T 的 50=气候参照、100=完美；50 表示该维打平参照，不是同台平均"{% elif false %} title="R 的温度贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期温度证据不足"{% elif false %} title="名次分的温度贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if false %}温度分{% elif not v9_family and not true %}温度贡献{% else %}温度分{% endif %}<span class="ind"></span></th>
+          <th class="sh-rain h-rain" data-key="precip" data-type="num"{% if v13_family %}{% if v19_family %} title="降水分（skill-v19）：等权漏报率+空报率+等级错位（1h/3h/6h 窗 + 日 24h，按带观测常数归一）；永远无雨/永远有雨均 0 分，100=完美"{% elif v18_family %} title="降水分（skill-v18）：小时 1h/3h/6h 守恒窗 MS-SPois（a=0.5）与日 SPois（a=5），同台面板扣难度后 100/(1+L/τ)"{% elif v16m %} title="降水分（{{ scheme_label }}）：0.7×多阈值邻域 MCC 晴雨判别分（小时 ±3h 容差、日严格对齐）+ 0.3×湿域 ln(1+R) 的 CCC 雨量吻合分；50=无技巧（恒晴/恒雨/随机同分）、100=完美"{% elif report.meta.get('score_v15') %} title="降水分（skill-v15）：50=永远报干（无技巧）、100=完美；含 ≥0.1mm 全谱阈值晴雨价值分（成本-损失 κ'=1/3 + 时间容差）+ 湿域对数雨量技能"{% else %} title="降水分：50=与气候概率一样好；含晴雨多阈值 Brier 技能 + 雨量量级技能"{% endif %}{% elif false %} title="降水 AFS：50=打平气候态/朴素基线；含晴雨类平衡决策分、频率偏差护栏、证据加权阈值与雨量量级技能"{% elif false %} title="CFU 降水分：平衡有雨/无雨后的效用；100=全对、50=恒晴/恒雨/无信息、0=完全反着报"{% elif false %} title="PQS_P=100·Σω_k·(h−fa)/(h+mi+fa)/Σω_k；0=与永远报晴等价，正=抓到真实降水，负=空报多于命中"{% elif v9_family %} title="v9 降水分：50+50·SS_P；50=打平起报时刻降水气候参照、100=完美；—=本期降水证据不足"{% elif false %} title="绝对综合分的降水贡献：50+(1−α)×(P−50)，P 的 50=气候参照、100=完美；—=本期降水证据不足"{% elif false %} title="R 的降水贡献：按 α×√ρ_K 加权（ρ_K=聚合信度）；50=本档同台平均，—=本期降水证据不足；绝对降水技能分见 §02"{% elif false %} title="名次分的降水贡献：50=同台平均，不是绝对技能分；绝对技能分见 §02"{% endif %}>{% if false %}降水分{% elif not v9_family and not true %}降水贡献{% else %}降水分{% endif %}<span class="ind"></span></th>
           <th class="t-only h-temp" data-key="acc2" data-type="num" title="预报与实况相差不超过 2°C 的样本占比，越高越好">±2°C</th>
           <th class="r-only h-rain" data-key="ts" data-type="num" id="lbTsHead" title="命中 ÷（命中 + 空报 + 漏报），越高越好；总榜为两轨拼接的对齐值，分榜为该档原始口径">晴雨 TS</th>
           <th class="t-only h-temp" data-key="acc1" data-type="num" title="相差不超过 1°C 的样本占比（更严的一档），越高越好">±1°C</th>
@@ -863,7 +866,7 @@
           <th class="r-only h-rain" data-key="pod" data-type="num" title="真下雨的次数里预报也报出的比例（命中率），越高越好">POD</th>
           <th class="r-only h-rain" data-key="far" data-type="num" title="报了雨却没下的比例（「狼来了」），越低越好">FAR</th>
           <th class="r-only h-rain" data-key="bias" data-type="num" title="报雨次数 ÷ 实际下雨次数：=1 频率正好，&gt;1 爱报雨，&lt;1 不爱报雨">BIAS</th>
-          <th class="r-only h-rain" data-key="timing_gain" data-type="num" title="{% if v18_family %}诊断参考列（skill-v18 不入分）：时间容差收益的历史读数，仅供横向对照{% elif v16m %}雨时容差收益（{{ scheme_label }}）：±3h 邻域容差晴雨 MCC 分 − 整点严格晴雨 MCC 分（百分点）；括号内为 容差晴雨分 / 严格晴雨分。容差分已计入小时降水分{% else %}雨时连续性（skill-v15）：时间容差口径（±3h，0.5^|δ|）相对整点硬口径的晴雨价值分提升（百分点）。容差已以 0.7 权重计入降水价值分与综合分；括号内为 容差分 / 硬口径分{% endif %}">雨时容差</th>
+          <th class="r-only h-rain" data-key="timing_gain" data-type="num" title="{% if v19_family %}诊断参考列（skill-v19 不入分）：时间容差收益的历史读数，仅供横向对照{% elif v18_family %}诊断参考列（skill-v18 不入分）：时间容差收益的历史读数，仅供横向对照{% elif v16m %}雨时容差收益（{{ scheme_label }}）：±3h 邻域容差晴雨 MCC 分 − 整点严格晴雨 MCC 分（百分点）；括号内为 容差晴雨分 / 严格晴雨分。容差分已计入小时降水分{% else %}雨时连续性（skill-v15）：时间容差口径（±3h，0.5^|δ|）相对整点硬口径的晴雨价值分提升（百分点）。容差已以 0.7 权重计入降水价值分与综合分；括号内为 容差分 / 硬口径分{% endif %}">雨时容差</th>
           <th class="r-only h-rain" data-key="amt_skill" data-type="num" title="{% if v16m %}诊断参考列（v16 不以此列计分）：湿域对数雨量相对误差技能的历史读数，仅供横向对照；v16 实际入分的雨量吻合分是观测湿域 ln(1+R) 的林氏一致性相关系数（CCC，50=无技巧、100=完美）{% else %}湿域雨量技能：只在实况有雨的样本上比对数误差 1−mean|ln(1+F)−ln(1+O)| / mean|ln(1+q_ref)−ln(1+O)|。0 = 打平「恒报 q_ref」的参照，1 = 完美，低于 0 = 比参照还差（「永远报零雨」现在是负分）；降水维技能分 40% 权重的入分项（skill-v6）{% endif %}">雨量技能</th>
           <th class="r-only h-rain" data-key="amt_mae" data-type="num" title="相对雨量量级误差（Σ|预报−实况| ÷ Σ实况），越低越好">雨量误差</th>
           <th class="r-only h-rain" data-key="amt_bias" data-type="num" title="预报总雨量 ÷ 实况总雨量：=1 总量正好，&gt;1 偏多，&lt;1 偏少">雨量比</th>
@@ -1077,9 +1080,40 @@
     </details>
     {% endif %}
 
-    <details class="fold"><summary>{% if v18_family %}🧮 综合分怎么算：skill-v18 可加损失、非平衡面板与覆盖内期望效用{% elif v16_family %}🧮 综合分怎么算：{{ scheme_label }} 两维构成、阈值权重与标尺参数{% elif false %}🧮 AFS 怎么算：相对气候态技能 + 同台桥接 + 覆盖分解{% elif false %}🧮 CFU 怎么算：绝对效用 + 平衡晴雨 + 覆盖分解{% elif false %}🧮 PQS 怎么算：冻结参照 + 有界降水效用 + n-加权对账{% else %}🧮 综合分怎么算：{{ score_temp_parts|length + score_precip_parts|length }} 项指标的加权构成{% endif %}</summary>
+    <details class="fold"><summary>{% if v19_family %}🧮 综合分怎么算：skill-v19 逐题有界损失、同题配对与标准考卷锚{% elif v18_family %}🧮 综合分怎么算：skill-v18 可加损失、非平衡面板与覆盖内期望效用{% elif v16_family %}🧮 综合分怎么算：{{ scheme_label }} 两维构成、阈值权重与标尺参数{% elif false %}🧮 AFS 怎么算：相对气候态技能 + 同台桥接 + 覆盖分解{% elif false %}🧮 CFU 怎么算：绝对效用 + 平衡晴雨 + 覆盖分解{% elif false %}🧮 PQS 怎么算：冻结参照 + 有界降水效用 + n-加权对账{% else %}🧮 综合分怎么算：{{ score_temp_parts|length + score_precip_parts|length }} 项指标的加权构成{% endif %}</summary>
       <div class="fold-body">
-        {% if v18_family %}
+        {% if v19_family %}
+        <p class="why"><b>skill-v19 一个内核、一个排序分</b>：<code>score = α·temp_score + (1−α)·precip_score</code>（α={{ '%.0f%%'|format((v19m.get('alpha', 0.5)) * 100) }}，温度与降水）；小时:日 = {{ '%.2f'|format((v19m.get('track_weights') or {}).get('hourly', 0.5)) }}:{{ '%.2f'|format((v19m.get('track_weights') or {}).get('daily', 0.5)) }}。不设共同窗口，全部合法封存数据入评；不设免费基线、气候参照或锚定组。</p>
+        <div class="weights-grid">
+          <div>
+            <h3>🌡️ 温度分<span class="sub">占综合分 {{ '%.0f%%'|format((v19m.get('alpha', 0.5)) * 100) }} · 有界逐题损失</span></h3>
+            <table class="plain">
+              <thead><tr><th class="l">组成部分</th><th class="w-col">定义</th><th class="l">怎么算</th></tr></thead>
+              <tbody>
+                <tr><td class="l"><b>逐题损失</b></td><td class="w-col">有界绝对误差</td>
+                    <td class="l w-map">小时轨 <code>min(|F−O|/{{ v19m.get('temp_cap_c', 5.0) }}°C, 1)</code>；日轨 <code>½[min(|Δmax|/5,1)+min(|Δmin|/5,1)]</code>。1 分 ≈ 0.05°C 平均误差（未截断时），平均误差 ≥5°C 得 0 分。</td></tr>
+                <tr><td class="l"><b>同题配对与锚</b></td><td class="w-col">最小二乘</td>
+                    <td class="l w-map">同一道题（站×目标×要素×窗口集×提前天带×6 小时决策时段）精确配对，<code>y_ij = D_i|共同题 − D_j|共同题</code>，加权最小二乘得相对损失 <code>a_m</code>；标准考卷锚 <code>L_std = Σ pw_m(D_m−a_m)/Σ pw_m</code>，<code>S=100×clip(1−(L_std+a_m),0,100)</code>。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h3>🌧️ 降水分<span class="sub">占综合分 {{ '%.0f%%'|format((1 - v19m.get('alpha', 0.5)) * 100) }} · 等权漏报率+空报率</span></h3>
+            <table class="plain">
+              <thead><tr><th class="l">组成部分</th><th class="w-col">定义</th><th class="l">怎么算</th></tr></thead>
+              <tbody>
+                <tr><td class="l"><b>逐题损失</b></td><td class="w-col">等级折扣</td>
+                    <td class="l w-map">对 1h/3h/6h 累计窗与日 24h：漏报/空报损失 1，两边有雨按等级差 <code>|gF−gO|/(gF+gO)</code>，两边无雨为 0；漏报与量级错位乘 <code>1/π</code>、空报乘 <code>1/(1−π)</code>（π 为观测侧按带常数，只用实况）。</td></tr>
+                <tr><td class="l"><b>端点</b></td><td class="w-col">0–100</td>
+                    <td class="l w-map">永远无雨/永远有雨都得 0 分；完美预报得 100 分；加分/加毛雨/抹掉毛毛雨均拿不到好处。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="why"><b>合成与覆盖分解</b>：主榜为 16 个提前天带分数按半衰期 {{ v19m.get('lead_half_life_days', 5.0) }} 天的固定权重平均，<b>未覆盖格记 0 分</b>；<code>C = Σ_b w_b·1[带 b 被覆盖]</code>，<code>A = all / C</code>，<code>all = C×A</code>，<code>100−all = C(100−A)+(1−C)100</code>。分时效榜只列该带有作答的源；<code>all:Nd</code> 两轨缺一即缺。</p>
+        <p class="why"><b>不确定性</b>：7 天自然块 <code>Exp(1)</code> 共享权重重算全链路（B={{ v19m.get('bootstrap_runs', 400) }}，固定种子），同组权重跨源/跨切片/跨榜；<code>rk</code> 为严格竞赛名次，<code>tier</code> 为按序消除梯队（与当前剩余最优者配对差 90% 区间含 0 即同梯队，不做传递闭包），与第一名做 Holm 校正。</p>
+        <p class="why"><b>可复算恒等式</b>：每行 <code>score = α·temp_score + (1−α)·precip_score</code>；<code>all = Σ_b w_b·all:b = ½(temp+precip) = ½(hourly+daily)</code>；<code>score_trend</code> 与 48 张分时效榜逐位相等。诊断列（RMSE、ETS、POD、FAR、TSS 等）独立披露，不进入分数依赖链。</p>
+        {% elif v18_family %}
         <p class="why"><b>skill-v18 一个内核、一个排序分</b>：<code>Q = α·Q_T + (1−α)·Q_P</code>（α={{ '%.0f%%'|format((v18m.get('alpha', 0.5)) * 100) }}，温度与降水）；小时:日 = {{ '%.2f'|format((v18m.get('track_weights') or {}).get('hourly', 0.5)) }}:{{ '%.2f'|format((v18m.get('track_weights') or {}).get('daily', 0.5)) }}。完全取消锚定组、外推、共同窗口交集与样本/事件门槛：所有合法封存配对进入非平衡面板，缺失时效不产生任何数值。</p>
         <div class="weights-grid">
           <div>
@@ -1668,6 +1702,7 @@
       {% if false %}曲线画的是<b>AFS 同台实力分</b>（50=打平气候态、100=完美、缺报/短时效按 50 计入），{% elif false %}曲线画的是<b>CFU 综合效用分</b>（100=完美、50=半效用、0=没有交付；无免费基线、无负分），{% elif false %}曲线画的是<b>PQS 综合技能分</b>（温度 0 = 打平冻结 CLIPER 基线、降水 0 = 永远报晴，100 = 完美，负分照画），
       与「综合 · 提前 N 天」分榜同源、同一把尺；逐时效分榜与曲线按小时口径（日口径可切页签），
       总榜则按 ω·n 把小时/日两轨的充分统计量先累加再作比。某个时效没有格子时该点为空，不补 0。
+      {% elif v19_family %}曲线画的是<b>skill-v19 逐时效综合分 / 温度分 / 降水分</b>（100 = 每道题零损失；0 = 毫无识别能力，恒定降水预报得 0 分），<b>每个点都与同轨、同提前天数分时效榜上的分数逐位相等</b>；主榜是 16 个提前天带固定权重平均，未覆盖格记 0 分并给出覆盖 C × 覆盖内准确度 A 分解。<br>
       {% elif v18_family %}曲线画的是<b>skill-v18 逐时效综合分 / 温度分 / 降水分</b>（100 = 理论零误差；50 = 等效损失等于尺度 τ 的效用中点，不是无技巧或气候基准），<b>每个点都与同轨、同提前天数分时效榜上的分数逐位相等</b>；主榜是源实际覆盖时效上的覆盖内期望效用，缺失时效不补值。<br>
       {% elif v16_family %}曲线画的是<b>{{ scheme_label }} 逐时效综合分 / 温度分 / 降水分</b>（100 = 完美；降水分 50 = 无技巧平衡点，温度分为零参照绝对效用中点，无硬截断），<b>每一个点都与同轨、同提前天数分时效榜上的分数逐位相等</b>；主榜只是这些时效分在 1~{{ (v16m or {}).get('main_leads', 16) }} 天窗口内的时效加权平均（单轨主榜对应单轨曲线，综合主榜对应综合口径曲线）。
       {% elif v9_family %}曲线画的是<b>proper-loss 绝对综合分</b>（50 = 打平起报时刻参照、
@@ -2845,20 +2880,24 @@ function lbDesc(mode, dim) {
       rain: "当前按「降水分」降序——该维分数即排序键；总综合分在「概览」页签。",
     }[dim || "ov"];
     if (mode === "all") {
-      return base + ({% if v18_family %}" 总榜（skill-v18）：同台非平衡面板扣掉题目难度后，按各源实际覆盖时效的覆盖内期望效用；100=理论零误差，50=等效损失等于尺度 τ 的效用中点（不是无技巧/气候基准）；缺失时效不外推、不填值。金色须线与右列是 7 天块/日两级 bootstrap 90% 置信区间；† 表示与第一名的配对差经 Holm 校正仍不显著。覆盖范围见「覆盖」列。"{% else %}" 总榜（{{ scheme_label }}）：未来 1~16 天全时效按时效权重（半衰期 5 天）在各源实际覆盖的时效上平均，温度与降水各半；100=完美，降水 50=无技巧平衡点，无气候/免费基线、无硬截断。金色须线与右列是 7 天块配对 bootstrap 90% 置信区间；† 表示与第一名的差距经 Holm 校正仍不显著（统计上接近）。不设固定考卷门槛，凡综合分有效即全部正常排名，覆盖范围见「覆盖」列。"{% endif %});
+      return base + ({% if v19_family %}" 总榜（skill-v19）：逐题有界损失 + 精确同题配对 + 标准考卷锚；100=每道题零损失，0=毫无识别能力（永远无雨/永远有雨同得 0 分）；主榜为 16 个提前天带固定权重平均，没报的带记 0 分，并给出覆盖 C × 覆盖内准确度 A 分解。金色须线与右列是 7 天块共享权重 bootstrap 90% 置信区间；† 表示与第一名的配对差经 Holm 校正仍不显著。覆盖范围见「覆盖」列。"{% elif v18_family %}" 总榜（skill-v18）：同台非平衡面板扣掉题目难度后，按各源实际覆盖时效的覆盖内期望效用；100=理论零误差，50=等效损失等于尺度 τ 的效用中点（不是无技巧/气候基准）；缺失时效不外推、不填值。金色须线与右列是 7 天块/日两级 bootstrap 90% 置信区间；† 表示与第一名的配对差经 Holm 校正仍不显著。覆盖范围见「覆盖」列。"{% else %}" 总榜（{{ scheme_label }}）：未来 1~16 天全时效按时效权重（半衰期 5 天）在各源实际覆盖的时效上平均，温度与降水各半；100=完美，降水 50=无技巧平衡点，无气候/免费基线、无硬截断。金色须线与右列是 7 天块配对 bootstrap 90% 置信区间；† 表示与第一名的差距经 Holm 校正仍不显著（统计上接近）。不设固定考卷门槛，凡综合分有效即全部正常排名，覆盖范围见「覆盖」列。"{% endif %});
     }
     const [track, day] = mode.split(":");
     if (track === "all") {
       return base + ` 综合 · 提前 ${day} 天：与主榜同一内核在同一提前天数上的小时轨与日轨分数合成（两轨缺一即缺），与「综合口径」衰减曲线在同一天上的点逐位相等。右列为该时效 90% 置信区间。`;
     }
     if (track === "hourly") {
-      {% if v18_family %}
+      {% if v19_family %}
+      return base + ` 小时口径 · 提前 ${day} 天：逐小时温度有界损失（min(|Δ|/5°C,1)）+ 等权降水漏报率/空报率，同题配对 + 标准考卷锚；与「小时口径」曲线对应点同源同值。`;
+      {% elif v18_family %}
       return base + ` 小时口径 · 提前 ${day} 天：逐小时温度 MAE + 小时 1h/3h/6h 守恒窗 MS-SPois 在非平衡面板扣掉题目难度后合成；与「小时口径」曲线对应点同源同值。`;
       {% else %}
       return base + ` 小时口径 · 提前 ${day} 天：逐小时温度效用分 + 多阈值晴雨判别分（±3h 邻域容差）与湿域雨量分合成；与「小时口径」曲线对应点同源同值。`;
       {% endif %}
     }
-    {% if v18_family %}
+    {% if v19_family %}
+    return base + ` 日口径 · 提前 ${day} 天：日最高/最低温度有界损失均值 + 日 24h 等权降水损失，同题配对 + 标准考卷锚；综合分缺一维即缺，单维分仍在该维列显示。`;
+    {% elif v18_family %}
     return base + ` 日口径 · 提前 ${day} 天：日最高/最低 MAE 均值 + 日累计降水 SPois 在非平衡面板扣掉题目难度后合成；综合分缺一维即缺，单维分仍在该维列显示。`;
     {% else %}
     return base + ` 日口径 · 提前 ${day} 天：日最高/最低温度分均值 + 日累计降水（严格按自然日对齐）多阈值判别与雨量分合成；综合分缺一维即缺，单维分仍在该维列显示。`;
